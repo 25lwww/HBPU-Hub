@@ -157,7 +157,7 @@ cd android
 
 ### iOS
 
-- 环境要求：macOS + Xcode（Xcode 16 / macOS 15 runner 已验证），[XcodeGen](https://github.com/yonaskolb/XcodeGen)；
+- 环境要求：macOS + Xcode（Xcode 16 / macOS 15 Intel runner 已验证），[XcodeGen](https://github.com/yonaskolb/XcodeGen)；
 - 本地有 Mac 时：
 
 ```bash
@@ -180,12 +180,12 @@ xcodebuild archive -project JiangxiaHub.xcodeproj -scheme JiangxiaHub \
 # 把 .xcarchive 里的 JiangxiaHub.app 放进 Payload/ 压缩成 .ipa 即可
 ```
 
-- 没有 Mac？仓库已配置 GitHub Actions（`.github/workflows/ios.yml`，`macos-15` runner），push 到 `main` 后自动跑单元测试、归档并上传未签名 ipa 产物（名为 `HBPUHub-<版本>.ipa`）。
+- 没有 Mac？仓库已配置 GitHub Actions（`.github/workflows/ios.yml`，`macos-15-intel` runner），push 到 `main` 后自动跑单元测试、归档并上传未签名 ipa 产物（名为 `HBPUHub-<版本>.ipa`）。
 
 ### CI 与产物命名
 
 - `.github/workflows/android.yml`：`ubuntu-latest`，跑 `testDebugUnitTest` 与 `assembleRelease`，产物改名 `HBPUHub-<版本>.apk`；
-- `.github/workflows/ios.yml`：`macos-15`，跑模拟器单元测试 + 无签名归档，产物 `HBPUHub-<版本>.ipa`；
+- `.github/workflows/ios.yml`：`macos-15-intel`，跑模拟器单元测试 + 无签名归档，产物 `HBPUHub-<版本>.ipa`；
 - 发布时把这两个文件上传到 GitHub Release，并稳定命名为 `HBPUHub.apk` / `HBPUHub.ipa`，即可被客户端「检查更新」读取。
 
 ## 项目结构
