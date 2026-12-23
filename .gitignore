@@ -1,0 +1,21 @@
+# macOS / IDE
+.DS_Store
+.idea/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/secrets.properties
+*.apk
+
+# iOS
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj
+ios/*.xcworkspace
+ios/*.ipa
+ios/*.xcarchive
+*_local.properties

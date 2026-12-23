@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Account session tokens are device-local and must never enter system backup. -->
+    <exclude domain="sharedpref" path="qizhi_session.xml" />
+    <exclude domain="sharedpref" path="qizhi_secure.xml" />
+    <exclude domain="sharedpref" path="jwxt_secure.xml" />
+</full-backup-content>

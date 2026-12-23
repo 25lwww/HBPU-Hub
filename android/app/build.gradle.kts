@@ -1,0 +1,49 @@
+
+plugins {
+    id("com.android.application") version "8.7.3"
+    kotlin("android") version "2.0.21"
+    kotlin("plugin.compose") version "2.0.21"
+    kotlin("plugin.serialization") version "2.0.21"
+}
+android {
+    namespace = "edu.hbpu.hub"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "edu.hbpu.hub"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 97
+        versionName = "0.7.1"
+    }
+    signingConfigs {
+        create("hub") {
+            storeFile = rootProject.file("keystore/jiangxia-hub.jks")
+            storePassword = "jiangxiahub"
+            keyAlias = "jiangxia"
+            keyPassword = "jiangxiahub"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("hub") }
+        getByName("release") { signingConfig = signingConfigs.getByName("hub") }
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    testImplementation("junit:junit:4.13.2")
+}

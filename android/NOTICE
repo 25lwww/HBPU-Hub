@@ -1,0 +1,16 @@
+湖理校园通（HBPU-Hub）
+Copyright 2026 湖理校园通项目贡献者
+
+本项目基于江夏校园通（https://github.com/25lwww/jiangxia-hub）v0.7.1 二次开发；
+原项目 Copyright 2026 江夏校园通项目贡献者，按 Apache License 2.0 授权。
+本项目同样以 Apache License 2.0 分发，见 LICENSE。
+
+参考项目（当前只作功能/设计参考，未复制源码或资源）：
+- CampusHub-User — https://github.com/qianyumeng0228/CampusHub-User
+- WUTer-pocket — https://github.com/adrian147258/WUTer-pocket
+- Android Design System Skills — https://github.com/Yang-Ya-Chao/android-design-system-skills
+- FolkPatch — https://github.com/LyraVoid/FolkPatch (GPL-3.0；本项目仅研究其首页/导航与线性图标视觉方向，未复制源码和资源)
+- QuickJump — https://github.com/chuhe0719/QuickJump （MIT；本工程移植其快递深链入口与多级回退顺序，完整许可证见 `third_party/quickjump/LICENSE`）
+- LinYu — https://github.com/yehu-imei/linyu （上游 MIT；本工程移植 BLE GATT/帧解析/状态解析/签名组件，相关文件与完整许可证位于 `third_party/linyu/`）
+
+LinYu 移植文件保留版权归属并按 MIT 分发。其他参考项目目前只引用，不复制其代码或资源；其具体代码许可证仍须在未来实际复用前逐项审查。

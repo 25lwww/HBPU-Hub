@@ -1,0 +1,67 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          cd ios
+          xcodegen generate
+          ls -la
+
+      - name: Unit tests (simulator)
+        run: |
+          set -o pipefail
+          cd ios
+          SIM=$(xcrun simctl list devices available | grep -E "^[[:space:]]+iPhone" | head -1 | sed -E 's/^[[:space:]]+([^(]+) \(.*/\1/' | sed -E 's/[[:space:]]+$//')
+          echo "Using simulator: [$SIM]"
+          xcrun simctl list devices available | grep iPhone | head -5
+          xcodebuild test -project JiangxiaHub.xcodeproj -scheme JiangxiaHub \
+            -destination "platform=iOS Simulator,name=$SIM" \
+            -derivedDataPath build/DerivedData -quiet 2>&1 | tail -80
+
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild archive -project JiangxiaHub.xcodeproj -scheme JiangxiaHub \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/JiangxiaHub.xcarchive -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tail -40
+
+      - name: Package ipa
+        run: |
+          cd ios
+          VER=$(grep -o 'MARKETING_VERSION: "[^"]*"' project.yml | head -1 | sed 's/.*"\(.*\)"/\1/')
+          APP=build/JiangxiaHub.xcarchive/Products/Applications/JiangxiaHub.app
+          ls -la "$APP" | head -20
+          rm -rf build/Payload && mkdir -p build/Payload && cp -R "$APP" build/Payload/
+          cd build
+          zip -qry "../HBPUHub-${VER}.ipa" Payload
+          cd ..
+          unzip -l "HBPUHub-${VER}.ipa" | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: ios/HBPUHub-*.ipa
+          retention-days: 14

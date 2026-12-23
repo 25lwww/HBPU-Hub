@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row_root" android:layout_width="match_parent" android:layout_height="46dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="2dp" android:paddingBottom="2dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:background="@drawable/widget_row_bg">
+    <TextView android:id="@+id/row_period" android:layout_width="54dp" android:layout_height="wrap_content" android:text="1-2" android:textColor="@color/widget_text" android:textSize="14sp" android:gravity="start"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:id="@+id/row_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="课程名称" android:textColor="@color/widget_text" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+        <LinearLayout android:id="@+id/row_room_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:layout_width="12dp" android:layout_height="12dp" android:src="@drawable/ic_widget_place" android:contentDescription="地点"/>
+            <TextView android:id="@+id/row_room" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="教室" android:textColor="@color/widget_sub" android:textSize="10sp" android:maxLines="1" android:ellipsize="end"/>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row_time_box" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom" android:layout_marginStart="8dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="1dp">
+        <ImageView android:layout_width="13dp" android:layout_height="13dp" android:src="@drawable/ic_widget_clock" android:contentDescription="时间"/>
+        <TextView android:id="@+id/row_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="10:20-12:00" android:textColor="@color/widget_sub" android:textSize="10sp" android:maxLines="1"/>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,71 @@
+name: JiangxiaHub
+options:
+  deploymentTarget:
+    iOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.7.1"
+    CURRENT_PROJECT_VERSION: "67"
+    IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+targets:
+  JiangxiaHub:
+    type: application
+    platform: iOS
+    sources:
+      - path: JiangxiaHub
+        excludes:
+          - "Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: edu.hbpu.hub
+        PRODUCT_NAME: JiangxiaHub
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: JiangxiaHub/Info.plist
+    info:
+      path: JiangxiaHub/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleDisplayName: 湖理校园通
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSBluetoothAlwaysUsageDescription: 用于连接趣智校园蓝牙水控设备
+        NSBluetoothPeripheralUsageDescription: 用于连接趣智校园蓝牙水控设备
+        LSApplicationQueriesSchemes:
+          - weixin
+          - alipay
+          - cainiao
+          - taobao
+          - alipays
+        UIBackgroundModes:
+          - bluetooth-central
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - edu.hbpu.hub.refresh
+        ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+  JiangxiaHubTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: JiangxiaHubTests
+    dependencies:
+      - target: JiangxiaHub
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+schemes:
+  JiangxiaHub:
+    build:
+      targets:
+        JiangxiaHub: all
+        JiangxiaHubTests: [test]
+    test:
+      targets:
+        - JiangxiaHubTests

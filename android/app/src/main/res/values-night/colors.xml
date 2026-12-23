@@ -1,0 +1,13 @@
+<resources>
+    <color name="ic_launcher_background">#202634</color>
+    <color name="widget_bg">#E61D222A</color>
+    <color name="widget_text">#F2F4F8</color>
+    <color name="widget_sub">#B4BECC</color>
+    <color name="widget_blue">#8FB2FF</color>
+    <color name="widget_divider">#33FFFFFF</color>
+    <color name="widget_icon">#B4BECC</color>
+    <color name="widget_btn_bg">#00FFFFFF</color>
+    <color name="widget_btn_stroke">#667080</color>
+    <color name="widget_btn_pressed">#22FFFFFF</color>
+    <color name="widget_row_pressed">#18FFFFFF</color>
+</resources>
