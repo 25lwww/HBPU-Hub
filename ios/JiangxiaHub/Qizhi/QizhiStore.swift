@@ -16,11 +16,16 @@ struct QzWaterDevice: Equatable {
     var ledgerMac: String
     /// CoreBluetooth 的设备标识（iOS 拿不到广播 MAC，靠它重连）
     var peripheralId: String = ""
+    var bigTypeName: String = ""
+    var smallTypeName: String = ""
+    var accountId: String = ""
+    var realMac: String = ""
 
     init(name: String = "热水器", mac: String = "", sn: String = "", id: String = "",
          projectId: String = "", smallTypeId: Int = 0, bigTypeId: Int = 0, isBle: Bool? = true,
          favourite: Bool = false, activeOrder: String = "", owner: Bool = false,
-         autoEndAt: Double = 0, ledgerMac: String = "", peripheralId: String = "") {
+         autoEndAt: Double = 0, ledgerMac: String = "", peripheralId: String = "",
+         bigTypeName: String = "", smallTypeName: String = "", accountId: String = "", realMac: String = "") {
         self.name = name
         self.mac = mac
         self.sn = sn
@@ -35,7 +40,20 @@ struct QzWaterDevice: Equatable {
         self.autoEndAt = autoEndAt
         self.ledgerMac = ledgerMac.isEmpty ? mac : ledgerMac
         self.peripheralId = peripheralId
+        self.bigTypeName = bigTypeName
+        self.smallTypeName = smallTypeName
+        self.accountId = accountId
+        self.realMac = realMac
     }
+
+    var displayName: String { qzFormatQizhiDeviceName(name) }
+    var isDrinkingWater: Bool { qzIsDrinkingWater(name: name, bigTypeId: bigTypeId, bigTypeName: bigTypeName, smallTypeName: smallTypeName) }
+    var kind: QzWaterKind { isDrinkingWater ? .drinking : .shower }
+    var waterTemperature: String? { qzQizhiWaterTemperature(name: name, smallTypeName: smallTypeName) }
+    var typeLabel: String { qzQizhiDeviceTypeLabel(name: name, bigTypeId: bigTypeId, bigTypeName: bigTypeName, smallTypeName: smallTypeName) }
+    var statusText: String { qzQizhiStatusText(name: name, bigTypeId: bigTypeId, bigTypeName: bigTypeName, smallTypeName: smallTypeName) }
+    var startLabel: String { isDrinkingWater ? "开始接水" : "开始用水" }
+    var stopLabel: String { isDrinkingWater ? "结束接水" : "结束用水" }
 }
 
 struct QzBleSession {
@@ -103,7 +121,9 @@ enum QizhiStore {
         var d: [String: Any] = ["projectId": device.projectId, "deviceId": device.id,
                                 "deviceName": device.name, "snCode": device.sn,
                                 "macAddress": device.ledgerMac, "bigTypeId": device.bigTypeId,
-                                "smallTypeId": device.smallTypeId]
+                                "smallTypeId": device.smallTypeId, "bigTypeName": device.bigTypeName,
+                                "smallTypeName": device.smallTypeName, "accountId": device.accountId,
+                                "realMac": device.realMac]
         if let ble = device.isBle { d["isBle"] = ble }
         if !device.peripheralId.isEmpty { d["peripheralId"] = device.peripheralId }
         return d
@@ -140,7 +160,11 @@ enum QizhiStore {
                              projectId: (d["projectId"] as? String) ?? session.projectId,
                              smallTypeId: intVal(d["smallTypeId"]), bigTypeId: intVal(d["bigTypeId"]),
                              isBle: ble, favourite: true, ledgerMac: mac,
-                             peripheralId: (d["peripheralId"] as? String) ?? "")
+                             peripheralId: (d["peripheralId"] as? String) ?? "",
+                             bigTypeName: (d["bigTypeName"] as? String) ?? "",
+                             smallTypeName: (d["smallTypeName"] as? String) ?? "",
+                             accountId: (d["accountId"] as? String) ?? "",
+                             realMac: (d["realMac"] as? String) ?? "")
     }
 
     private static func intVal(_ v: Any?) -> Int {
@@ -151,37 +175,75 @@ enum QizhiStore {
     }
 
     // 进行中的订单
-    private static func orderKey(_ s: QzSession) -> String { "qz.order.\(owner(s))" }
+    private static func scopeSuffix(_ scope: String) -> String {
+        scope.isEmpty || scope == "shower" ? "" : ".\(scope)"
+    }
+    private static func orderKey(_ s: QzSession, scope: String) -> String { "qz.order.\(owner(s))\(scopeSuffix(scope))" }
 
-    static func saveOrder(_ s: QzSession, device: QzWaterDevice, order: String, startedAt: Double, autoEndAt: Double) {
-        let d: [String: Any] = ["deviceId": device.id, "sn": device.sn, "order": order,
-                                "started": startedAt, "autoEnd": autoEndAt, "name": device.name]
-        if let data = try? JSONSerialization.data(withJSONObject: d) { defaults.set(data, forKey: orderKey(s)) }
+    static func saveOrder(_ s: QzSession, scope: String = "shower", device: QzWaterDevice, order: String, startedAt: Double, autoEndAt: Double) {
+        var d: [String: Any] = ["deviceId": device.id, "deviceName": device.name, "sn": device.sn, "mac": device.mac,
+                                "ledgerMac": device.ledgerMac, "projectId": device.projectId, "accountId": device.accountId,
+                                "bigTypeId": device.bigTypeId, "smallTypeId": device.smallTypeId,
+                                "bigTypeName": device.bigTypeName, "smallTypeName": device.smallTypeName,
+                                "realMac": device.realMac, "favourite": device.favourite, "scope": scope,
+                                "order": order, "started": startedAt, "autoEnd": autoEndAt, "name": device.name]
+        if let ble = device.isBle { d["isBle"] = ble }
+        if let data = try? JSONSerialization.data(withJSONObject: d) { defaults.set(data, forKey: orderKey(s, scope: scope)) }
     }
 
-    static func activeOrder(_ s: QzSession) -> [String: Any]? {
-        guard let data = defaults.data(forKey: orderKey(s)) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    static func activeOrder(_ s: QzSession, scope: String = "shower") -> [String: Any]? {
+        if let data = defaults.data(forKey: orderKey(s, scope: scope)),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return obj }
+        if scope.isEmpty || scope == "shower",
+           let data = defaults.data(forKey: "qz.order.\(owner(s))"),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { return obj }
+        return nil
     }
 
-    static func clearOrder(_ s: QzSession) { defaults.removeObject(forKey: orderKey(s)) }
+    static func clearOrder(_ s: QzSession, scope: String = "shower") { defaults.removeObject(forKey: orderKey(s, scope: scope)) }
+
+    static func deviceFromOrder(_ s: QzSession, _ o: [String: Any], defaultName: String = "用水设备") -> QzWaterDevice {
+        let mac = (o["mac"] as? String) ?? ""
+        let ledger = (o["ledgerMac"] as? String) ?? mac
+        let project = (o["projectId"] as? String) ?? ""
+        let ble: Bool? = o["isBle"].flatMap { v in
+            if let b = v as? Bool { return b }
+            if let n = v as? Int { return n != 0 }
+            if let d = v as? Double { return d != 0 }
+            if let str = v as? String { return str == "1" || str.lowercased() == "true" }
+            return nil
+        }
+        return QzWaterDevice(name: (o["deviceName"] as? String) ?? (o["name"] as? String) ?? defaultName,
+                             mac: mac, sn: (o["sn"] as? String) ?? "", id: (o["deviceId"] as? String) ?? "",
+                             projectId: project.isEmpty ? s.projectId : project,
+                             smallTypeId: intVal(o["smallTypeId"]), bigTypeId: intVal(o["bigTypeId"]),
+                             isBle: ble, favourite: (o["favourite"] as? Bool) ?? false,
+                             activeOrder: (o["order"] as? String) ?? "", owner: true,
+                             autoEndAt: (o["autoEnd"] as? Double) ?? 0, ledgerMac: ledger,
+                             peripheralId: (o["peripheralId"] as? String) ?? "",
+                             bigTypeName: (o["bigTypeName"] as? String) ?? "",
+                             smallTypeName: (o["smallTypeName"] as? String) ?? "",
+                             accountId: (o["accountId"] as? String) ?? "",
+                             realMac: (o["realMac"] as? String) ?? "")
+    }
 
     // 蓝牙会话
-    private static func bleKey(_ s: QzSession) -> String { "qz.ble.\(owner(s))" }
+    private static func bleKey(_ s: QzSession, scope: String) -> String { "qz.ble.\(owner(s))\(scopeSuffix(scope))" }
 
-    static func saveBleSession(_ s: QzSession, session: QzBleSession, startedAt: Double) {
-        defaults.set(session.jsonString(), forKey: bleKey(s))
+    static func saveBleSession(_ s: QzSession, scope: String = "shower", session: QzBleSession, startedAt: Double) {
+        defaults.set(session.jsonString(), forKey: bleKey(s, scope: scope))
     }
 
-    static func bleSession(_ s: QzSession) -> QzBleSession? {
-        guard let raw = defaults.string(forKey: bleKey(s)) else { return nil }
-        return QzBleSession.parse(raw)
+    static func bleSession(_ s: QzSession, scope: String = "shower") -> QzBleSession? {
+        if let raw = defaults.string(forKey: bleKey(s, scope: scope)), let parsed = QzBleSession.parse(raw) { return parsed }
+        if scope.isEmpty || scope == "shower", let raw = defaults.string(forKey: "qz.ble.\(owner(s))"), let parsed = QzBleSession.parse(raw) { return parsed }
+        return nil
     }
 
-    static func clearBleSession(_ s: QzSession) { defaults.removeObject(forKey: bleKey(s)) }
+    static func clearBleSession(_ s: QzSession, scope: String = "shower") { defaults.removeObject(forKey: bleKey(s, scope: scope)) }
 
-    static func autoEndAt(_ s: QzSession) -> Double { defaults.double(forKey: "qz.autoe.\(owner(s))") }
-    static func setAutoEndAt(_ s: QzSession, _ v: Double) { defaults.set(v, forKey: "qz.autoe.\(owner(s))") }
+    static func autoEndAt(_ s: QzSession, scope: String = "shower") -> Double { defaults.double(forKey: "qz.autoe.\(owner(s))\(scopeSuffix(scope))") }
+    static func setAutoEndAt(_ s: QzSession, _ v: Double, scope: String = "shower") { defaults.set(v, forKey: "qz.autoe.\(owner(s))\(scopeSuffix(scope))") }
 
     // 设备 MAC ↔ 外设标识 记忆
     private static let mapKey = "qz.peripheralMap"
@@ -209,6 +271,9 @@ struct QzPendingSettlement: Codable {
     let startedAt: Double
     let createdAt: Double
     let elapsedSec: Int
+    var projectId: String? = nil
+    var accountId: String? = nil
+    var scope: String? = nil
 }
 
 extension QizhiStore {

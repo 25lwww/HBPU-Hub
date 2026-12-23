@@ -11,6 +11,6 @@ Copyright 2026 湖理校园通项目贡献者
 - Android Design System Skills — https://github.com/Yang-Ya-Chao/android-design-system-skills
 - FolkPatch — https://github.com/LyraVoid/FolkPatch (GPL-3.0；本项目仅研究其首页/导航与线性图标视觉方向，未复制源码和资源)
 - QuickJump — https://github.com/chuhe0719/QuickJump （MIT；本工程移植其快递深链入口与多级回退顺序，完整许可证见 `android/third_party/quickjump/LICENSE`）
-- LinYu — https://github.com/yehu-imei/linyu （上游 MIT；本工程移植 BLE GATT/帧解析/状态解析/签名组件，相关文件与完整许可证位于 `android/third_party/linyu/`）
+- LinYu — https://github.com/yehu-imei/linyu （上游 MIT；本工程移植 BLE GATT/帧解析/状态解析/签名组件、趣智饮水机识别/项目账户路由/设备名与账单展示，相关文件与完整许可证位于 `android/third_party/linyu/`）
 
 LinYu 移植文件保留版权归属并按 MIT 分发。其他参考项目目前只引用，不复制其代码或资源；其具体代码许可证仍须在未来实际复用前逐项审查。

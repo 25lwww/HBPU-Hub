@@ -29,10 +29,19 @@ object QizhiClient {
         val projectId:String,val userName:String=""
     )
     data class Device(val name:String,val mac:String,val snCode:String,val id:String="",val online:Boolean=true)
-    data class FullDevice(val id:String,val name:String,val sn:String,val mac:String,val withhold:String,val online:Int,val bigTypeId:Int,val smallTypeId:Int,val projectId:String,val isBle:Boolean?)
+    data class FullDevice(
+        val id:String,val name:String,val sn:String,val mac:String,val withhold:String,val online:Int,
+        val bigTypeId:Int,val smallTypeId:Int,val projectId:String,val isBle:Boolean?,
+        val bigTypeName:String="",val smallTypeName:String="",val realMac:String=""
+    )
     data class Order(val orderNo:String,val isOwner:Boolean,val state:Int,val snCode:String="")
     data class ApiResult(val ok:Boolean,val message:String,val data:JSONObject?=null,val code:Int=0)
-    data class Bill(val orderId:String,val date:String,val money:String,val description:String)
+    data class Bill(
+        val orderId:String,val date:String,val money:String,val description:String,
+        val orderNo:String="",val deviceTypeName:String="",val deviceDescription:String=""
+    ){
+        val isDrinkingWater:Boolean get()=billIsDrinkingWater(description,deviceTypeName,deviceDescription)
+    }
     data class BleRate(val downData:String,val consumeDate:String,val orderNo:String)
     data class OrderQuery(val apiOk:Boolean,val orderNo:String,val isOwner:Boolean,val errorCode:Int)
 
@@ -119,7 +128,12 @@ object QizhiClient {
         val j=request("/device/info/mac","GET",auth(s)+mapOf("macAddress" to mac));val api=result(j);val d=api.data?:return api to null
         val bleRaw=d.opt("isBle")
         val bleFlag=when(bleRaw){is Boolean->bleRaw;is Number->bleRaw.toInt()!=0;is String->bleRaw=="1"||bleRaw.equals("true",true);else->null}
-        return api to FullDevice(d.optString("deviceId"),d.optString("deviceName","热水设备"),d.optString("snCode"),d.optString("macAddress",mac),d.optString("withholdMoney"),d.optInt("onlineStatusId"),d.optInt("bigTypeId"),d.optInt("smallTypeId"),d.optString("projectId",s.projectId),bleFlag)
+        return api to FullDevice(
+            d.optString("deviceId"),d.optString("deviceName","热水设备"),d.optString("snCode"),
+            d.optString("macAddress",mac),d.optString("withholdMoney"),d.optInt("onlineStatusId"),
+            d.optInt("bigTypeId"),d.optInt("smallTypeId"),d.optString("projectId",s.projectId),bleFlag,
+            d.optString("bigTypeName"),d.optString("smallTypeName"),d.optString("realMac")
+        )
     }
     fun currentOrder(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/query/rateOrder/using","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
     fun start(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/downRate/rateOrder","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
@@ -135,9 +149,21 @@ object QizhiClient {
         val ok=(j.optBoolean("success",false)||code==307)&&!(code==307&&order.isBlank())
         return OrderQuery(ok,order,d?.optBoolean("isOwner",false)?:false,code)
     }
+    /** 同一登录用户在各关联项目下的账户；不猜其他用户、无效 ID 或同项目多账户。 */
     fun projectAccountMap(s:Session):Map<String,String>{
-        val j=request("/user/project/list","GET",auth(s));val a=j.optJSONArray("data")?:return mapOf(s.projectId to s.accountId);val out=mutableMapOf(s.projectId to s.accountId)
-        for(i in 0 until a.length()){val o=a.optJSONObject(i)?:continue;if(o.optString("userId").let{it.isBlank()||it==s.userId}){val p=o.optString("projectId");val id=o.optString("accountId");if(p.isNotBlank()&&id.isNotBlank())out[p]=id}}
+        val j=request("/user/project/list","GET",auth(s))
+        val a=j.optJSONArray("data")?:return mapOf(s.projectId to s.accountId)
+        val grouped=linkedMapOf<String,MutableSet<String>>()
+        for(i in 0 until a.length()){
+            val o=a.optJSONObject(i)?:continue
+            val uid=o.optString("userId");if(uid.isNotBlank()&&uid!=s.userId)continue
+            val p=o.optString("projectId");val id=o.optString("accountId")
+            if(p.toLongOrNull()?.let{it>0}!=true||id.toLongOrNull()?.let{it>0}!=true)continue
+            grouped.getOrPut(p){linkedSetOf()}.add(id)
+        }
+        val out=linkedMapOf<String,String>()
+        for((p,ids) in grouped)if(ids.size==1)out[p]=ids.first()
+        out[s.projectId]=s.accountId
         return out
     }
     private fun signedPost(path:String,fields:Map<String,String>):JSONObject{
@@ -154,10 +180,13 @@ object QizhiClient {
         return mapOf("Config-Project" to projectId,"Config-Keys" to "module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")
     }
     fun accountOwner(s:Session)="${s.userId}:${s.projectId}:${s.accountId}"
-    fun monthBills(s:Session,month:String):Pair<ApiResult,List<Bill>>{
-        val j=request("/order/query/account/bill/list","GET",auth(s)+mapOf("month" to month,"billRequestType" to "2"))
+    fun monthBills(s:Session,month:String,billRequestType:Int=2):Pair<ApiResult,List<Bill>>{
+        val j=request("/order/query/account/bill/list","GET",auth(s)+mapOf("month" to month,"billRequestType" to billRequestType.toString()))
         val api=result(j);val raw=j.optJSONArray("data")?:return api to emptyList()
-        val rows=buildList{for(i in 0 until raw.length()){val item=raw.optJSONObject(i)?:continue;val b=item.optJSONObject("consumeBillDTO")?:item;add(Bill(b.optString("orderId"),b.optString("consumeDate"),b.optString("consumeMoney"),b.optString("description")))} }
+        val rows=buildList{for(i in 0 until raw.length()){val item=raw.optJSONObject(i)?:continue;val b=item.optJSONObject("consumeBillDTO")?:item;add(Bill(
+            b.optString("orderId"),b.optString("consumeDate"),b.optString("consumeMoney"),b.optString("description"),
+            b.optString("orderNo"),b.optString("deviceTypeName"),b.optString("deviceDescription")
+        ))} }
         return api to rows
     }
 }
