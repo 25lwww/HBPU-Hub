@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "0.8.0"
-    CURRENT_PROJECT_VERSION: "68"
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "69"
     IPHONEOS_DEPLOYMENT_TARGET: "14.0"
 targets:
   JiangxiaHub:
@@ -36,6 +36,10 @@ targets:
           - UIInterfaceOrientationPortrait
         NSBluetoothAlwaysUsageDescription: 用于连接趣智校园蓝牙水控设备
         NSBluetoothPeripheralUsageDescription: 用于连接趣智校园蓝牙水控设备
+        NSLocationWhenInUseUsageDescription: 用于志愿汇活动签到围栏校验与附近活动
+        NSCalendarsUsageDescription: 用于把志愿活动写入系统日历并设置提醒
+        NSCalendarsFullAccessUsageDescription: 用于把志愿活动写入系统日历并设置提醒
+        NSCalendarsWriteOnlyAccessUsageDescription: 用于把志愿活动写入系统日历并设置提醒
         LSApplicationQueriesSchemes:
           - weixin
           - alipay

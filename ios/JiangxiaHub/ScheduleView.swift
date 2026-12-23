@@ -582,8 +582,8 @@ struct RescheduleIOS: View {
                     DatePicker("具体日期", selection: $targetDate, displayedComponents: .date)
                 }
                 Section(header: Text("课程节次")) {
-                    Stepper("开始节次：第\(first)节", value: $first, in: 1...8)
-                    Stepper("结束节次：第\(last)节", value: $last, in: max(first, 1)...8)
+                    Stepper("开始节次：第\(first)节", value: $first, in: 1...13)
+                    Stepper("结束节次：第\(last)节", value: $last, in: max(first, 1)...13)
                 }
                 Section {
                     Text("调课后原周次会移除该课程，并新增目标日期/节次的一次性课程；可撤销。")

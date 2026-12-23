@@ -17,7 +17,7 @@ class PlanTest {
  }
  @Test fun weekAndPeriodsAreStable(){
   val first=LocalDate.parse("2026-09-07");val term=Term(start=first.toString(),count=21)
-  assertEquals(1,term.week(first));assertEquals(2,term.week(first.plusDays(7)));assertEquals(8,times.size);assertEquals("17:35-18:20",times.last())
+  assertEquals(1,term.week(first));assertEquals(2,term.week(first.plusDays(7)));assertEquals(13,times.size);assertEquals("20:20-21:05",times.last())
  }
  @Test fun overlapsRemainVisible(){
   val monday=LocalDate.parse("2026-09-07");val term=Term(start=monday.toString(),lessons=listOf(Lesson(name="甲",day=1,first=1,last=2),Lesson(name="乙",day=1,first=2,last=3)))

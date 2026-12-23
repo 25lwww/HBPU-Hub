@@ -4,7 +4,7 @@ import java.time.*
 import java.util.UUID
 import kotlinx.serialization.Serializable
 
-val times = listOf("08:00-08:45","08:55-09:40","10:10-10:55","11:05-11:50","14:30-15:15","15:25-16:10","16:40-17:25","17:35-18:20")
+val times = listOf("08:00-08:45","08:55-09:40","10:10-10:55","11:05-11:50","12:00-12:45","12:55-13:40","14:30-15:15","15:25-16:10","16:40-17:25","17:35-18:20","18:30-19:15","19:25-20:10","20:20-21:05")
 fun LocalDate.monday() = minusDays(dayOfWeek.value-1L)
 fun Lesson.dateKey(d:LocalDate)=d.toString()
 fun stableColor(name:String):Int=((name.hashCode() and Int.MAX_VALUE)%11)

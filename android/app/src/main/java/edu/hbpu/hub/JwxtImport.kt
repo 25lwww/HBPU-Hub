@@ -19,8 +19,8 @@ object JwxtImport {
             val f=record.split(FIELD_SEP)
             if(f.size<7)continue
             val day=f[0].trim().toIntOrNull()?.takeIf{it in 1..7}?:continue
-            val first=f[1].trim().toIntOrNull()?.coerceIn(1,8)?:continue
-            val last=(f[2].trim().toIntOrNull()?:first).coerceIn(first,8)
+            val first=f[1].trim().toIntOrNull()?.coerceIn(1,13)?:continue
+            val last=(f[2].trim().toIntOrNull()?:first).coerceIn(first,13)
             val name=f[3].trim().take(80)
             if(name.isBlank())continue
             val (weeks,parity)=parseWeeks(f[4],defaultWeeks)

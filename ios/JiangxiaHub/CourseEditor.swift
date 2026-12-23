@@ -82,10 +82,10 @@ struct CourseEditorView: View {
                 }
                 Section(header: Text("节次范围")) {
                     Picker("开始节次", selection: $first) {
-                        ForEach(1...8, id: \.self) { n in Text("第\(n)节").tag(n) }
+                        ForEach(1...13, id: \.self) { n in Text("第\(n)节").tag(n) }
                     }
                     Picker("结束节次", selection: $last) {
-                        ForEach(1...8, id: \.self) { n in Text("第\(n)节").tag(n) }
+                        ForEach(1...13, id: \.self) { n in Text("第\(n)节").tag(n) }
                     }
                 }
                 Section(header: Text("课程颜色（新课程默认柔和彩色）")) {

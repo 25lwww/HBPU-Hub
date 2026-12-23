@@ -27,7 +27,7 @@ import java.time.LocalDate
     listOf("全周","单周","双周").forEachIndexed{i,v->FilterChip(parity==i,{parity=i},label={Text(v,maxLines=1,softWrap=false)})}
    }
   }else OutlinedTextField(date,{date=it},label={Text("单次日期 YYYY-MM-DD")},singleLine=true)
-  Text("节次范围");Row(verticalAlignment=Alignment.CenterVertically) { Stepper(first,1,8){first=it};Text("至");Stepper(last,first,8){last=it} }
+  Text("节次范围");Row(verticalAlignment=Alignment.CenterVertically) { Stepper(first,1,13){first=it};Text("至");Stepper(last,first,13){last=it} }
   Text("课程颜色（新课程默认柔和彩色）")
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)){
    val colorNames=listOf("薰衣草","雾蓝","暖黄","薄荷","莓粉","杏橙","湖青","雾灰","藕紫","青柠","海盐")
