@@ -320,8 +320,17 @@ enum ZhiyuanhuiAPI {
         let j = try ogapiPost("volunteerinfo/getvolunteerbyId", ["zyzid": s.userId, "app_zyzid": s.userId], session: s)
         let info = j["info"] as? [String: Any] ?? [:]
         let name = first(info, "real_name", "name", "username")
-        let system = optDouble(info, "hours_system", "creditduration") > 0 ? optDouble(info, "hours_system", "creditduration") : optDouble(j, "hours_system", "creditduration")
-        let history = optDouble(info, "hours_history") > 0 ? optDouble(info, "hours_history") : optDouble(j, "hours_history")
+        let nav = (j["nav"] as? [[String: Any]]) ?? []
+        let navValue: (String) -> Double = { name in
+            for o in nav where first(o, "name") == name { return optDouble(o, "value") }
+            return 0
+        }
+        var system = optDouble(info, "hours_system", "creditduration")
+        if system <= 0 { system = optDouble(j, "hours_system", "creditduration") }
+        if system <= 0 { system = navValue("信用时数") }
+        var history = optDouble(info, "hours_history")
+        if history <= 0 { history = optDouble(j, "hours_history") }
+        if history <= 0 { history = navValue("荣誉时数") }
         var total = optDouble(j, "hours_totalduration", "hours_total")
         if total <= 0 { total = optDouble(info, "hours_totalduration", "hours_total", "creditduration") }
         if total <= 0 { total = system + history }

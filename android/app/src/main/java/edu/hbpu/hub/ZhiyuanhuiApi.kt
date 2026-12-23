@@ -167,8 +167,13 @@ object ZhiyuanhuiApi {
         val nickname=first(info,"nickname")
         val mobile=first(info,"mobile","telephone","phone")
         val region=listOf(first(info,"province_name"),first(info,"city_name"),first(info,"county_name")).filter{it.isNotBlank()}.joinToString(" ")
-        val system=optDouble(info,"hours_system","creditduration").let{if(it>0.0)it else optDouble(j,"hours_system","creditduration")}
-        val history=optDouble(info,"hours_history").let{if(it>0.0)it else optDouble(j,"hours_history")}
+        fun navValue(name:String):Double{
+            val nav=j.optJSONArray("nav")?:return 0.0
+            for(i in 0 until nav.length()){val o=nav.optJSONObject(i)?:continue;if(first(o,"name")==name)return optDouble(o,"value")}
+            return 0.0
+        }
+        val system=optDouble(info,"hours_system","creditduration").let{if(it>0.0)it else optDouble(j,"hours_system","creditduration").let{if(it>0.0)it else navValue("信用时数")}}
+        val history=optDouble(info,"hours_history").let{if(it>0.0)it else optDouble(j,"hours_history").let{if(it>0.0)it else navValue("荣誉时数")}}
         val total=optDouble(j,"hours_totalduration","hours_total").let{if(it>0.0)it else optDouble(info,"hours_totalduration","hours_total","creditduration")}
         val training=optDouble(info,"trainTime","train_time").let{if(it>0.0)it else optDouble(j,"trainTime","train_time")}
         val points=optDouble(info,"points","zypoint").let{if(it>0.0)it else optDouble(j,"points","zypoint")}
@@ -179,7 +184,7 @@ object ZhiyuanhuiApi {
         return try{
             val j=h5("activity/isSignForApp",mapOf("mobile_unique" to s.userId,"zyzid" to s.userId),s)
             val d=j.optJSONObject("data")?:return null
-            val status=d.optInt("status",0)
+            val status=optDouble(d,"status").toInt()
             if(status==1||status==2){
                 val card=first(d,"card_activityid","cardActivityid","activityid")
                 if(status==2&&card.isBlank())return null
@@ -198,7 +203,7 @@ object ZhiyuanhuiApi {
             buildList{for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val lat=optDouble(o,"earth_lat","lat","latitude");val lng=optDouble(o,"earth_lng","lng","longitude");val range=optDouble(o,"range","radius");if(lat!=0.0&&lng!=0.0&&range>0)add(Position(lat,lng,range,first(o,"address","position_name","name").ifBlank{"活动签到点"}))}}
         }?:emptyList()
         val faces=first(d,"isface","isFace","face").let{it=="1"||it.equals("true",true)}
-        val status=d.optInt("status",0)
+        val status=optDouble(d,"status").toInt()
         val id=first(d,"card_activityid","cardActivityid","activityid","activityId","id")
         val start=time(d,"start_time","startTime","actstarttime","activity_start_time")
         val end=time(d,"finish_time","finishTime","activity_finish_time")
