@@ -75,22 +75,24 @@ class SwClient(val device:SwDevice,var uid:Long=-1,var token:String="",var unid:
     private fun callRaw(path:String,body:JSONObject?,extra:Map<String,String> = emptyMap()):JSONObject=request(path,body,extra)
 
     fun checkGeeUse(username:String,uuid:String):Boolean{
-        val j=callRaw("/api/v65/security/checkGeeUse",JSONObject().put("username",username).put("uuid",uuid).put("unid",0).put("type",2))
+        val j=callRaw("/api/v65/security/checkGeeUse",JSONObject().put("username",username.trim()).put("uuid",uuid).put("unid",0).put("type",2))
         val d=j.opt("data")
         return d==true||d=="true"
     }
     fun geeValidate(username:String,uuid:String,p:Map<String,String>){
+        val user=username.trim()
         val body=JSONObject().put("lotNumber",p["lot_number"].orEmpty()).put("captchaOutput",p["captcha_output"].orEmpty())
             .put("passToken",p["pass_token"].orEmpty()).put("genTime",p["gen_time"].orEmpty())
-            .put("isOffline",false).put("osType",0).put("businessType",0).put("uuid",uuid).put("username",username)
+            .put("isOffline",false).put("osType",0).put("businessType",0).put("uuid",uuid).put("username",user)
         val j=call("/api/v70270/security/geevalidate",body)
         val err=j.opt("error")?.toString()?.toIntOrNull()
         if(err!=null&&err!=10000)throw SwApiException("人机验证未通过")
     }
     fun login(username:String,password:String,uuid:String,loginType:Int=1):SwSession{
-        val auth=Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
+        val user=username.trim()
+        val auth=Base64.getEncoder().encodeToString("$user:$password".toByteArray(Charsets.UTF_8))
         val body=JSONObject().put("loginType",loginType).put("device_model",device.deviceName)
-            .put("os_version",device.osVersion).put("username",username).put("uuid",uuid)
+            .put("os_version",device.osVersion).put("username",user).put("uuid",uuid)
         val j=call("/api/v70100/login",body,mapOf("Authorization" to "Basic $auth"))
         val data=j.optJSONObject("data")
         fun pick(k:String):Any?=j.opt(k)?.takeIf{it!=JSONObject.NULL}?:data?.opt(k)
@@ -100,7 +102,7 @@ class SwClient(val device:SwDevice,var uid:Long=-1,var token:String="",var unid:
         name=pick("name")?.toString().orEmpty()
         weight=pick("weight")?.toString()?.toDoubleOrNull()?:68.0
         if(uid<1||token.isBlank())throw SwApiException("登录响应缺少 uid/token")
-        return SwSession(uid,token,unid,name,weight,username,device.deviceId,device.appInstallTime,device.platform)
+        return SwSession(uid,token,unid,name,weight,user,device.deviceId,device.appInstallTime,device.platform)
     }
     fun logout():Boolean{
         for(path in listOf("/api/v6/user/logout","/api/v61300/user/userLogout")){

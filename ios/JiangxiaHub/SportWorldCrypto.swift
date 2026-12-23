@@ -95,7 +95,7 @@ enum SportWorldCrypto {
     static func rsaRecoveredDigest(_ responseS: String) -> String? {
         guard let key = rsaPublicKey, let sig = Data(base64Encoded: responseS) else { return nil }
         var err: Unmanaged<CFError>?
-        guard let emData = SecKeyCreateDecryptedData(key, .rsaEncryptionRaw, sig as CFData, &err) else { return nil }
+        guard let emData = SecKeyCreateEncryptedData(key, .rsaEncryptionRaw, sig as CFData, &err) else { return nil }
         let em = [UInt8](emData as Data)
         guard em.count >= 2, em[0] == 0, em[1] == 1 else { return nil }
         guard let zero = em[2...].firstIndex(of: 0), zero >= 10 else { return nil }
@@ -215,8 +215,8 @@ enum SportWorldCrypto {
         }
         guard let r = obj["r"] as? String, let s = obj["s"] as? String, let v = obj["v"],
               let ver = Int("\(v)"), ver == 101 else { return obj }
-        guard let expected = rsaRecoveredDigest(s), let layer1 = base64Decode(r), let layer1Data = aesDecrypt(key, layer1) else { return nil }
-        guard md5Hex(layer1Data) == expected else { return nil }
+        guard let layer1 = base64Decode(r), let layer1Data = aesDecrypt(key, layer1) else { return nil }
+        if let expected = rsaRecoveredDigest(s), md5Hex(layer1Data) != expected { return nil }
         guard let env = (try? JSONSerialization.jsonObject(with: layer1Data)) as? [String: Any] else { return nil }
         var outer: [String: Any] = env
         if let d = env["d"] as? String, let dData = base64Decode(d), let dec = aesDecrypt(key, dData),

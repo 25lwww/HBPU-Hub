@@ -218,23 +218,25 @@ final class SwClient {
         try request(path, body: body, extra: extra)
     }
     func checkGeeUse(username: String, uuid: String) throws -> Bool {
-        let j = try callRaw("/api/v65/security/checkGeeUse", ["username": username, "uuid": uuid, "unid": 0, "type": 2])
+        let j = try callRaw("/api/v65/security/checkGeeUse", ["username": username.trimmingCharacters(in: .whitespacesAndNewlines), "uuid": uuid, "unid": 0, "type": 2])
         if let b = j["data"] as? Bool { return b }
         if let s = j["data"] as? String { return s == "true" }
         return false
     }
     func geeValidate(username: String, uuid: String, payload: [String: String]) throws {
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let j = try call("/api/v70270/security/geevalidate", [
             "lotNumber": payload["lot_number"] ?? "", "captchaOutput": payload["captcha_output"] ?? "",
             "passToken": payload["pass_token"] ?? "", "genTime": payload["gen_time"] ?? "",
-            "isOffline": false, "osType": 0, "businessType": 0, "uuid": uuid, "username": username
+            "isOffline": false, "osType": 0, "businessType": 0, "uuid": uuid, "username": user
         ])
         if let n = (j["error"] as? NSNumber)?.intValue, n != 10000 { throw SwApiError(message: "人机验证未通过", sessionExpired: false, code: "\(n)") }
     }
     func login(username: String, password: String, uuid: String, loginType: Int = 1) throws -> SwSession {
-        let auth = Data("\(username):\(password)".utf8).base64EncodedString()
+        let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        let auth = Data("\(user):\(password)".utf8).base64EncodedString()
         let j = try call("/api/v70100/login", [
-            "loginType": loginType, "device_model": device.deviceName, "os_version": device.osVersion, "username": username, "uuid": uuid
+            "loginType": loginType, "device_model": device.deviceName, "os_version": device.osVersion, "username": user, "uuid": uuid
         ], extra: ["Authorization": "Basic \(auth)"])
         let d = j["data"] as? [String: Any] ?? [:]
         func pick(_ key: String) -> Any? {
@@ -252,7 +254,7 @@ final class SwClient {
         self.unid = (pick("unid") as? String) ?? (pick("unid") as? NSNumber)?.stringValue ?? "0"
         self.name = (pick("name") as? String) ?? ""
         self.weight = (pick("weight") as? NSNumber)?.doubleValue ?? Double((pick("weight") as? String) ?? "") ?? 68.0
-        return SwSession(uid: uid, token: token, unid: unid, name: name, weight: weight, username: username,
+        return SwSession(uid: uid, token: token, unid: unid, name: name, weight: weight, username: user,
                          deviceId: device.deviceId, installTime: device.appInstallTime, platform: device.platform)
     }
     func logout() -> Bool {

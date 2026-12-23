@@ -425,6 +425,7 @@ struct SportWorldView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             _ = c?.logout()
             DispatchQueue.main.async {
+                self.tracker.discard()
                 SportWorldStore.clearSession(); self.session = nil; self.client = nil
                 self.policy = nil; self.points = []; self.records = []; self.loadedUid = nil
                 self.password = ""; self.status = "已退出登录"; self.busy = false
