@@ -21,4 +21,8 @@ Copyright 2026 湖理校园通项目贡献者
 - ydsj-auto — https://github.com/blackpineapple114514/ydsj-auto （MIT；运动世界登录/加密/签名/提交/OBS 协议参考，本工程移植其核心协议算法，许可证见 `third_party/ydsj-auto/LICENSE`）
 - Zhuchen00123/android_wh_sportworld_analyse — https://github.com/Zhuchen00123/android_wh_sportworld_analyse （MIT；运动世界客户端静态分析参考）
 
+- BillHughChen03/Electricity_HBPU — https://github.com/BillHughChen03/Electricity_HBPU （湖北理工慧新e校电费接口参考，未复制源码）
+- hfut-elec-monitor — https://github.com/homebrew-fat-ice/hfut-elec-monitor （MITNC；慧新易校电费查询与房间识别功能参考，未复制源码）
+- astrbot_plugin_nuist_power — https://github.com/wild0408/astrbot_plugin_nuist_power （MIT；慧新易校级联选房接口参考）
+
 LinYu 移植文件保留版权归属并按 MIT 分发。其他参考项目目前只引用，不复制其代码或资源；其具体代码许可证仍须在未来实际复用前逐项审查。
