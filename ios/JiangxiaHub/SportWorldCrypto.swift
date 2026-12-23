@@ -70,14 +70,16 @@ enum SportWorldCrypto {
     static func aesDecrypt(_ key: Data, _ data: Data) -> Data? { cryptoAes(kCCDecrypt, key, data) }
     private static func cryptoAes(_ op: Int, _ key: Data, _ data: Data) -> Data? {
         guard key.count == 16 else { return nil }
-        var out = Data(count: data.count + kCCBlockSizeAES128)
+        let dataCount = data.count
+        let outCount = dataCount + kCCBlockSizeAES128
+        var out = Data(count: outCount)
         var outLen = 0
         let status = out.withUnsafeMutableBytes { outRaw -> CCCryptorStatus in
             data.withUnsafeBytes { inRaw -> CCCryptorStatus in
                 key.withUnsafeBytes { keyRaw -> CCCryptorStatus in
                     CCCrypt(CCOperation(op), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
                             keyRaw.baseAddress, kCCKeySizeAES128, nil,
-                            inRaw.baseAddress, data.count, outRaw.baseAddress, out.count, &outLen)
+                            inRaw.baseAddress, dataCount, outRaw.baseAddress, outCount, &outLen)
                 }
             }
         }
