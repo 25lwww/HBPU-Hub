@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>安全验证</title>
+<style>
+  html,body{margin:0;padding:0;background:#fff;}
+  .wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;font-family:sans-serif;}
+  .tip{color:#666;font-size:14px;margin:12px 0;}
+  #cap{width:100%;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tip" id="tip">正在加载验证，请稍候…</div>
+  <div id="cap"></div>
+</div>
+<script>
+function L(m){ console.log(m); }
+function S(m){
+  L('status: ' + m);
+  try { var tip = document.getElementById('tip'); if (tip) tip.textContent = m; } catch (e) {}
+  try { if (window.AndroidCaptcha && window.AndroidCaptcha.onStatus) window.AndroidCaptcha.onStatus(String(m)); } catch (e) {}
+}
+window.onerror = function (msg, src, line) { L('JSERR: ' + msg + ' @' + src + ':' + line); };
+
+// 心跳：若日志里 hb 停在 0，说明 WebView JS 定时器被挂起（环境问题，与极验无关）
+var hbN = 0;
+setInterval(function(){ hbN++; L('hb ' + hbN); }, 2000);
+</script>
+<script src="https://static.geetest.com/v4/gt4.js"
+        onload="L('gt4js loaded')"
+        onerror="L('GT4JS LOAD FAILED'); S('极验脚本加载失败，请检查网络')"></script>
+<script>
+// 运动世界校园登录人机验证（GT4 四件套与本次会话 uuid 绑定）
+var CAPTCHA_ID = '3b02ad39bd099fd3a8336d9347a189ab';
+
+function report(result) {
+  window.AndroidCaptcha && window.AndroidCaptcha.onCaptcha(JSON.stringify({
+    lot_number: result.lot_number,
+    captcha_output: result.captcha_output,
+    pass_token: result.pass_token,
+    gen_time: result.gen_time
+  }));
+}
+
+// 直连 JSONP 探测已移除：极验对未知 callback 会返回 "jsonp xss" 错误，干扰 gt4 正常流程
+
+var attempt = 0, ready = false, captchaObj = null;
+
+function tryInit() {
+  attempt++;
+  if (typeof initGeetest4 !== 'function') {
+    L('initGeetest4 missing');
+    S('极验脚本未就绪，正在重试…');
+    return;
+  }
+  L('initGeetest4 attempt #' + attempt);
+  S('正在加载验证，请稍候…');
+  try {
+    // 关键：本地页面可能是 file:// 或 about:blank，gt4.js 会按 location.protocol 拼接口地址，
+    // file:// 下接口变成 file://gcaptcha4.geetest.com/load 直接失败。https: true 强制走 https。
+    initGeetest4({ captchaId: CAPTCHA_ID, product: 'bind', https: true }, function (cap) {
+      captchaObj = cap;
+      cap.onReady(function () {
+        ready = true;
+        var tip = document.getElementById('tip');
+        if (tip) { tip.style.display = 'none'; }
+        L('onReady -> showCaptcha');
+        S('请完成滑块验证');
+        cap.showCaptcha();
+      });
+      cap.onSuccess(function () {
+        L('onSuccess');
+        try { report(cap.getValidate()); } catch (e) { S('验证结果读取失败：' + e); }
+      });
+      cap.onClose(function () { L('onClose'); S('已关闭验证'); });
+      cap.onFail(function (e) { L('onFail: ' + JSON.stringify(e || {})); S('验证失败，请重试'); });
+      cap.onError(function (e) {
+        var m = String(e && e.msg || e);
+        L('geetest onError: ' + m);
+        S('验证失败：' + m);
+      });
+    });
+  } catch (e) {
+    L('init exception: ' + e);
+    S('验证初始化失败：' + e);
+  }
+}
+
+function retryLoop() {
+  if (ready || attempt >= 4) {
+    if (!ready) { S('验证加载失败，请关闭后重试'); L('give up'); }
+    return;
+  }
+  setTimeout(function () {
+    if (!ready) {
+      try { captchaObj && captchaObj.destroy(); } catch (e) {}
+      tryInit();
+      retryLoop();
+    }
+  }, 5000);
+}
+
+tryInit();
+retryLoop();
+</script>
+</body>
+</html>

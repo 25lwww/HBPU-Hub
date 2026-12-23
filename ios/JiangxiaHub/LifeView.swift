@@ -4,6 +4,7 @@ func serviceSymbol(_ name: String) -> String {
     switch name {
     case "趣智校园": return "drop.fill"
     case "志愿汇": return "heart.fill"
+    case "运动世界": return "figure.walk"
     case "快递取件", "快递取件码": return "shippingbox.fill"
     case "乐校通": return "drop.triangle.fill"
     case "宿舍购电": return "bolt.fill"
@@ -59,8 +60,9 @@ struct LifeView: View {
     @Environment(\.colorScheme) private var scheme
 
     private let items: [(String, String)] = [
-        ("趣智校园", "智能饮水"),
+        ("趣智校园", "宿舍洗澡/智慧饮水"),
         ("志愿汇", "活动 · 签到 · 工时"),
+        ("运动世界", "真实跑步 · 官方直传"),
         ("快递取件", "取件 / 身份码"),
         ("宿舍购电", "智慧后勤服务大厅"),
         ("网上办事大厅", "选课 · 成绩 · 考试"),
