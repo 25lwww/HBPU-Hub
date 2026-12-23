@@ -47,8 +47,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ios/build/DerivedData
-          key: ios-dd-test-${{ runner.os }}-${{ hashFiles('ios/**', '.github/workflows/ios.yml') }}
-          restore-keys: ios-dd-test-${{ runner.os }}-
+          key: ios-dd-test-macos-intel-${{ github.sha }}
+          restore-keys: ios-dd-test-macos-intel-
 
       - name: Unit tests (simulator)
         run: |
@@ -95,8 +95,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ios/build/DerivedData
-          key: ios-dd-archive-${{ runner.os }}-${{ hashFiles('ios/**', '.github/workflows/ios.yml') }}
-          restore-keys: ios-dd-archive-${{ runner.os }}-
+          key: ios-dd-archive-macos-intel-${{ github.sha }}
+          restore-keys: ios-dd-archive-macos-intel-
 
       - name: Archive (unsigned)
         run: |
