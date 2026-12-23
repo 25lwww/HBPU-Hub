@@ -597,7 +597,7 @@ struct ZhiyuanhuiView: View {
                     self.code = ""
                     self.busy = false
                     self.loadedOnce = false
-                    self.reloadAll(false)
+                    self.reloadAll(showMessage: false)
                 }
             } catch {
                 DispatchQueue.main.async { self.busy = false; self.handleError(error, prefix: "签到失败") }
