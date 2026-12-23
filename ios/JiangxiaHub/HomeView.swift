@@ -24,7 +24,7 @@ enum HitokotoClient {
     }
 }
 
-let hubAllServices = ["趣智校园", "志愿汇", "运动世界", "慧新易校", "快递取件", "宿舍购电", "网上办事大厅", "必备指南", "学校官网"]
+let hubAllServices = ["趣智校园", "志愿汇", "运动世界", "慧新易校", "胖乖生活", "快递取件", "宿舍购电", "网上办事大厅", "必备指南", "学校官网"]
 
 struct QuickServiceEditorView: View {
     let current: [String]

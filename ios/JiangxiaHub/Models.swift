@@ -212,7 +212,7 @@ struct Term: Codable, Equatable {
     var lessons: [Lesson]
 
     init(title: String = "当前学期",
-         start: String = HubDate.string(HubDate.monday(Date())),
+         start: String = HubDate.string(HubDate.today),
          count: Int = 25,
          lessons: [Lesson] = []) {
         self.title = title
@@ -226,7 +226,7 @@ struct Term: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? "当前学期"
-        start = try c.decodeIfPresent(String.self, forKey: .start) ?? HubDate.string(HubDate.monday(Date()))
+        start = try c.decodeIfPresent(String.self, forKey: .start) ?? HubDate.string(HubDate.today)
         count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 25
         lessons = try c.decodeIfPresent([Lesson].self, forKey: .lessons) ?? []
     }

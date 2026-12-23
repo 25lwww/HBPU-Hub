@@ -23,7 +23,7 @@ fun stableColor(name:String):Int=((name.hashCode() and Int.MAX_VALUE)%11)
         }.getOrDefault(false) }
     }
 }
-@Serializable data class Term(val title:String="当前学期", val start:String=LocalDate.now().monday().toString(), val count:Int=25,val lessons:List<Lesson> = emptyList()) {
+@Serializable data class Term(val title:String="当前学期", val start:String=LocalDate.now().toString(), val count:Int=25,val lessons:List<Lesson> = emptyList()) {
     fun firstMonday():LocalDate=runCatching{LocalDate.parse(start)}.getOrDefault(LocalDate.now()).monday()
     fun week(d:LocalDate)=Math.floorDiv((d.toEpochDay()-firstMonday().toEpochDay()).toInt(),7)+1
     fun on(d:LocalDate):List<Lesson> {

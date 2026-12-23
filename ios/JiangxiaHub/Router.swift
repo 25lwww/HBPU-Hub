@@ -11,6 +11,7 @@ enum HubSheet: Identifiable {
     case zhiyuanhui
     case sportworld
     case huixin
+    case pangguai
 
     var id: String {
         switch self {
@@ -23,6 +24,7 @@ enum HubSheet: Identifiable {
         case .zhiyuanhui: return "zhiyuanhui"
         case .sportworld: return "sportworld"
         case .huixin: return "huixin"
+        case .pangguai: return "pangguai"
         }
     }
 }
@@ -43,6 +45,7 @@ struct HubSheetView: View {
         case .zhiyuanhui: ZhiyuanhuiView()
         case .sportworld: SportWorldView()
         case .huixin: HuiXinView()
+        case .pangguai: PangguaiView()
         }
     }
 }
@@ -92,6 +95,7 @@ final class HubRouter: ObservableObject {
         case "志愿汇": sheet = .zhiyuanhui
         case "运动世界": sheet = .sportworld
         case "慧新易校": sheet = .huixin
+        case "胖乖生活": sheet = .pangguai
         case "快递取件", "快递取件码": sheet = .express
         case "必备指南": sheet = .guides
         case "教务系统": sheet = .jwxtTool("教务系统")

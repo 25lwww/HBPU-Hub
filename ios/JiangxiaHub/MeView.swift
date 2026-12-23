@@ -321,7 +321,7 @@ struct MeView: View {
         while store.plan.terms.contains(where: { $0.title == "新学期\(n)" }) { n += 1 }
         let title = "新学期\(n)"
         store.update { p in
-            p.terms.append(Term(title: title, start: HubDate.string(HubDate.monday(Date()))))
+            p.terms.append(Term(title: title, start: HubDate.string(HubDate.today)))
             p.activeTerm = title
         }
     }

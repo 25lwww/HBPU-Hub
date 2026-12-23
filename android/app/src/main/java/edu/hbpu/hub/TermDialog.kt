@@ -21,9 +21,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable fun TermStartDialog(term:Term,onDismiss:()->Unit,onApply:(LocalDate)->Unit){
-    val initial=remember(term.title,term.start){runCatching{LocalDate.parse(term.start)}.getOrDefault(LocalDate.now())}
-    var selected by remember{ mutableStateOf(initial) }
-    var month by remember{ mutableStateOf(YearMonth.from(initial)) }
+    val today0=LocalDate.now()
+    var selected by remember{ mutableStateOf(today0) }
+    var month by remember{ mutableStateOf(YearMonth.from(today0)) }
     val today=LocalDate.now()
     val startMonday=selected.monday()
     val calculated=Math.floorDiv((today.toEpochDay()-startMonday.toEpochDay()).toInt(),7)+1

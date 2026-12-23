@@ -37,6 +37,7 @@
         <activity android:name=".ZhiyuanhuiActivity" android:exported="false" android:label="志愿汇" />
         <activity android:name=".SportWorldActivity" android:exported="false" android:label="运动世界" />
         <activity android:name=".HuiXinActivity" android:exported="false" android:label="慧新易校" />
+        <activity android:name=".PangguaiActivity" android:exported="false" android:label="胖乖生活" />
         <activity android:name=".JwxtToolActivity" android:exported="false" android:label="教务查询" />
         <activity android:name=".GuideActivity" android:exported="false" android:label="必备指南" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" /></provider>

@@ -12,8 +12,8 @@ android {
         applicationId = "edu.hbpu.hub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 102
-        versionName = "0.11.0"
+        versionCode = 103
+        versionName = "0.12.0"
     }
     signingConfigs {
         create("hub") {

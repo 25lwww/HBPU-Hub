@@ -14,7 +14,7 @@ struct TermStartDialogView: View {
         self.palette = palette
         self.onApply = onApply
         self.onDismiss = onDismiss
-        let initial = HubDate.parse(term.start) ?? HubDate.today
+        let initial = HubDate.today
         _selected = State(initialValue: initial)
         _monthStart = State(initialValue: HubDate.monthStart(initial))
     }
