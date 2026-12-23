@@ -7,6 +7,7 @@ func serviceSymbol(_ name: String) -> String {
     case "运动世界": return "figure.walk"
     case "慧新易校": return "bolt.fill"
     case "胖乖生活": return "drop.fill"
+    case "图书馆预约": return "book"
     case "快递取件", "快递取件码": return "shippingbox.fill"
     case "乐校通": return "drop.triangle.fill"
     case "宿舍购电": return "bolt.fill"
@@ -67,6 +68,7 @@ struct LifeView: View {
         ("运动世界", "真实跑步 · 官方直传"),
         ("慧新易校", "电费查询 · 余额提醒"),
         ("胖乖生活", "洗衣洗鞋 · 设备查询"),
+        ("图书馆预约", "选座 · 签到 · 预约"),
         ("快递取件", "取件 / 身份码"),
         ("宿舍购电", "智慧后勤服务大厅"),
         ("网上办事大厅", "选课 · 成绩 · 考试"),
