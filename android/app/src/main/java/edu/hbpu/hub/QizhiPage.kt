@@ -569,7 +569,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
                 Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick={st.billMonth=st.billMonth.minusMonths(1);refreshBills(st)}){Text("‹",color=accent)};Text(st.billMonth.toString(),Modifier.weight(1f),color=fg);TextButton(onClick={st.billMonth=st.billMonth.plusMonths(1);refreshBills(st)}){Text("›",color=accent)}}
                 st.bills.take(20).forEach{b->Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(b.description.ifBlank{"趣智消费"},fontSize=12.sp,color=fg);Text(b.date,fontSize=10.sp,color=secondary)};Text("¥${b.money}",fontSize=12.sp,color=fg)}}
             }
-            st.devices.forEach{device->
+            st.devices.filter{d->visibleFound.none{it.mac==d.mac}}.forEach{device->
                 QzCard(surface){
                     DeviceBlock(st,device,fg,secondary,accent,st.busy,isInUse(st,device),st.elapsed,
                         onFavorite={setFavoriteState(device,!device.favourite);st.status=if(!device.favourite)"已加入常用设备" else "已移出常用设备"},

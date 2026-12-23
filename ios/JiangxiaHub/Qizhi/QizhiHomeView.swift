@@ -227,7 +227,7 @@ struct QizhiHomeView: View {
 
             if !foundList.isEmpty { foundCard(model, list: foundList) }
             if !model.bills.isEmpty { billsCard(model, accent: accent) }
-            ForEach(model.devices, id: \.id) { device in
+            ForEach(model.devices.filter { d in !foundList.contains(where: { $0.id.uuidString == d.peripheralId }) }, id: \.stableId) { device in
                 deviceCard(device, model: model, accent: accent)
             }
         }

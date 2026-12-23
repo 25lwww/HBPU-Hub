@@ -46,6 +46,7 @@ struct QzWaterDevice: Equatable {
         self.realMac = realMac
     }
 
+    var stableId: String { !sn.isEmpty ? sn : (!mac.isEmpty ? mac : id) }
     var displayName: String { qzFormatQizhiDeviceName(name) }
     var isDrinkingWater: Bool { qzIsDrinkingWater(name: name, bigTypeId: bigTypeId, bigTypeName: bigTypeName, smallTypeName: smallTypeName) }
     var kind: QzWaterKind { isDrinkingWater ? .drinking : .shower }
