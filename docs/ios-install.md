@@ -19,7 +19,7 @@ iOS 不允许像 Android 那样直接安装未签名应用，需要用电脑以 
 - 优点：适合小白，快捷方便
 - 缺点：每7天需要手动连接电脑重新签名安装软件
 1. 下载release页最新版本的ipa文件
-2. 跟着这个教程来签名安装（https://www.bilibili.com/video/BV1UsbezNEPY/）
+2. 跟着这个教程来签名安装（https://www.bilibili.com/video/BV1UsbezNEPY/ ）
 
 ## 方式二：Sideloadly（Windows / macOS）
 
