@@ -61,8 +61,9 @@ struct ScheduleView: View {
         let week = min(max(term.week(date), 1), term.count)
         let monday = HubDate.add(term.firstMonday, days: (week - 1) * 7)
 
-        ScrollView {
-            VStack(spacing: 0) {
+        ZStack {
+            ScrollView {
+                VStack(spacing: 0) {
                 header(plan: plan, term: term, week: week, palette: palette)
                 weekdayBar(monday: monday, palette: palette)
                 if !hasThisWeek(term: term, monday: monday) && !term.lessons.isEmpty {
@@ -88,16 +89,15 @@ struct ScheduleView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 18)
+                }
             }
-        }
-        .background(palette.bg.ignoresSafeArea())
-        .overlay {
             if showImportPanel {
                 JwxtImportPanelIOS(showing: $showImportPanel, onRefreshFinished: { syncReload += 1 })
                     .environmentObject(store)
                     .environmentObject(router)
             }
         }
+        .background(palette.bg.ignoresSafeArea())
         .navigationBarTitle("课表", displayMode: .inline)
         .sheet(item: $editorLesson) { lesson in
             CourseEditorView(lesson: lesson, isNew: editorIsNew, termTitle: term.title, palette: palette,
