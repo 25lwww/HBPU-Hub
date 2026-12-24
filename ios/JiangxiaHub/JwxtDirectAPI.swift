@@ -318,6 +318,7 @@ final class JwxtDirectApi {
         private func fetchCaptcha() throws -> String {
             var jar = cookies
             let r = try callPublic("GET", "/kaptcha?t=\(Int(Date().timeIntervalSince1970 * 1000))", nil, &jar, "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", "/xtgl/login_slogin.html")
+            cookies = jar
             if !(200...299).contains(r.status) || r.data.isEmpty { throw JwxtApiError(message: "验证码获取失败") }
             return r.data.base64EncodedString()
         }
@@ -373,7 +374,11 @@ final class JwxtDirectApi {
                 if tips.contains("验证码") { return .challenge(try fetchCaptcha()) }
                 return .failure(tips)
             }
-            if (300...399).contains(res.status) || (!res.text.contains("csrftoken") && !res.text.contains("login_slogin")) {
+            let stillLogin = res.text.contains("login_slogin") || (res.text.contains("id=\"yhm\"") && res.text.contains("id=\"mm\""))
+            if (300...399).contains(res.status) || !stillLogin {
+                if let url = URL(string: base), let shared = HTTPCookieStorage.shared.cookies(for: url) {
+                    for c in shared { cookies[c.name] = c.value }
+                }
                 return .success(JwxtDirectSession(username: username, name: "", cookies: cookies))
             }
             if res.text.contains("验证码") { return .challenge(try fetchCaptcha()) }

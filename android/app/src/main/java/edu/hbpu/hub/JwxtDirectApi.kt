@@ -281,7 +281,8 @@ class JwxtDirectApi {
                 if(tips.contains("验证码"))return JwxtLoginOutcome.Challenge(fetchCaptcha())
                 return JwxtLoginOutcome.Failure(tips)
             }
-            if(res.status in 300..399||(!res.text.contains("id=\"csrftoken\"")&&!res.text.contains("login_slogin")))return JwxtLoginOutcome.Success(JwxtDirectSession(username,"",cookies.toMap()))
+            val stillLogin=res.text.contains("login_slogin")||(res.text.contains("id=\"yhm\"")&&res.text.contains("id=\"mm\""))
+            if(res.status in 300..399||!stillLogin)return JwxtLoginOutcome.Success(JwxtDirectSession(username,"",cookies.toMap()))
             if(res.text.contains("验证码"))return JwxtLoginOutcome.Challenge(fetchCaptcha())
             return JwxtLoginOutcome.Failure("登录未成功，请检查账号密码或验证码")
         }
