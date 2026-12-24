@@ -48,7 +48,7 @@ import kotlin.coroutines.resume
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-class SportWorldActivity:ComponentActivity(){
+class SportWorldActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge();super.onCreate(savedInstanceState)
         setContent{

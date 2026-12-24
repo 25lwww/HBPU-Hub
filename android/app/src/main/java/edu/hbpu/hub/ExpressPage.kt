@@ -154,7 +154,7 @@ object ExpressLauncher {
                     msg=r.exceptionOrNull()?.message?:"验证码已发送"; busy=false
                 }
             }
-            AlertDialog(onDismissRequest={loginSrc=null},title={Text("登录${src.displayName}")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            HubAlertDialog(onDismissRequest={loginSrc=null},title={Text("登录${src.displayName}")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 OutlinedTextField(phone,{phone=it.filter(Char::isDigit).take(11)},label={Text("手机号")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Row(verticalAlignment=Alignment.CenterVertically){
                     OutlinedTextField(code,{code=it.filter(Char::isDigit).take(6)},label={Text("短信验证码")},singleLine=true,modifier=Modifier.weight(1f))
@@ -197,7 +197,7 @@ object ExpressLauncher {
         if(showAdd){
             var station by remember{mutableStateOf("")}
             var code by remember{mutableStateOf("")}
-            AlertDialog(onDismissRequest={showAdd=false},title={Text("添加取件码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            HubAlertDialog(onDismissRequest={showAdd=false},title={Text("添加取件码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 OutlinedTextField(station,{station=it},label={Text("驿站/备注")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(code,{code=it},label={Text("取件码")},singleLine=true,modifier=Modifier.fillMaxWidth())
             }},confirmButton={TextButton(onClick={
@@ -207,7 +207,7 @@ object ExpressLauncher {
         editItem?.let{it->
             var station by remember(it.id){mutableStateOf(it.station)}
             var code by remember(it.id){mutableStateOf(it.code)}
-            AlertDialog(onDismissRequest={editItem=null},title={Text("编辑取件码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            HubAlertDialog(onDismissRequest={editItem=null},title={Text("编辑取件码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 OutlinedTextField(station,{station=it},label={Text("驿站/备注")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(code,{code=it},label={Text("取件码")},singleLine=true,modifier=Modifier.fillMaxWidth())
             }},confirmButton={Row{TextButton(onClick={editItem=null}){Text("取消")};TextButton(onClick={
@@ -216,7 +216,7 @@ object ExpressLauncher {
         }
         if(showRetention){
             var daysText by remember{mutableStateOf(retention.toString())}
-            AlertDialog(onDismissRequest={showRetention=false},title={Text("已取件自动清除天数")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            HubAlertDialog(onDismissRequest={showRetention=false},title={Text("已取件自动清除天数")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("标记为已取的取件码会在超过指定天数后自动删除，默认 7 天。",fontSize=12.sp,color=secondary)
                 OutlinedTextField(daysText,{daysText=it.filter(Char::isDigit)},label={Text("天数（1-365）")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){ listOf(1,3,7,14,30).forEach{d->FilterChip(daysText==d.toString(),{daysText=d.toString()},label={Text("${d}天",maxLines=1,softWrap=false)})} }
@@ -226,7 +226,7 @@ object ExpressLauncher {
             }){Text("保存")}},dismissButton={TextButton(onClick={showRetention=false}){Text("取消")}})
         }
         identityCode?.let{ic->
-            Dialog(onDismissRequest={identityCode=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            HubDialog(onDismissRequest={identityCode=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
                 val view=LocalView.current
                 val window=(view.parent as? DialogWindowProvider)?.window
                 DisposableEffect(Unit){ val old=window?.attributes?.screenBrightness; window?.let{w->val lp=w.attributes;lp.screenBrightness=1f;w.attributes=lp}; onDispose{window?.let{w->val lp=w.attributes;lp.screenBrightness=old?:-1f;w.attributes=lp}} }
@@ -243,7 +243,7 @@ object ExpressLauncher {
             }
         }
         verifyReq?.let{vr->
-            Dialog(onDismissRequest={verifyReq=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            HubDialog(onDismissRequest={verifyReq=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
                 var busy by remember{mutableStateOf(false)}
                 Column(Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing)){
                     Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -264,7 +264,7 @@ object ExpressLauncher {
             var tail by remember{mutableStateOf("")}
             var result by remember{mutableStateOf("")}
             var busy by remember{mutableStateOf(false)}
-            AlertDialog(onDismissRequest={showTrack=false},title={Text("单号物流查询")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            HubAlertDialog(onDismissRequest={showTrack=false},title={Text("单号物流查询")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                 OutlinedTextField(no,{no=it},label={Text("运单号")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(tail,{tail=it.filter(Char::isDigit).take(4)},label={Text("收件手机后4位（顺丰可选）")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(busy)Text("查询中…",fontSize=12.sp,color=Color(0xFF747D8D))

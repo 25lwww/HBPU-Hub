@@ -41,7 +41,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class HuiXinActivity:ComponentActivity(){
+class HuiXinActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge();super.onCreate(savedInstanceState)
         setContent{
@@ -283,7 +283,7 @@ private fun hxFmt(ms:Long)=SimpleDateFormat("MM-dd HH:mm",Locale.CHINA).format(D
         }
     }
     if(showPicker){
-        Dialog(onDismissRequest={showPicker=false}){
+        HubDialog(onDismissRequest={showPicker=false}){
             Surface(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(16.dp)){
                 Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(when(pickerLevel){0->"选择校区";1->"选择楼栋";else->"选择宿舍"},fontSize=17.sp,fontWeight=FontWeight.Bold)

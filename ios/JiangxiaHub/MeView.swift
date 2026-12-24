@@ -51,6 +51,7 @@ struct MeView: View {
     @Environment(\.colorScheme) private var scheme
 
     @State private var pendingDelete: Term?
+    @State private var pendingClear: Term?
     @State private var authStatus: UNAuthorizationStatus = .notDetermined
     @State private var pendingCount = 0
     @State private var coverage: Date?
@@ -133,7 +134,7 @@ struct MeView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("偏好设置").font(.system(size: 15, weight: .bold)).foregroundColor(palette.fg)
                     Toggle(isOn: bind(\.haptic)) {
-                        Text("菜单震动反馈").font(.system(size: 13)).foregroundColor(palette.fg)
+                        Text("交互震感反馈").font(.system(size: 13)).foregroundColor(palette.fg)
                     }
                     Toggle(isOn: bind(\.full)) {
                         Text("课程完整信息").font(.system(size: 13)).foregroundColor(palette.fg)
@@ -165,10 +166,16 @@ struct MeView: View {
                             }
                             .font(.system(size: 12))
                             .foregroundColor(palette.accent)
-                            Button("删除") { pendingDelete = t }
-                                .font(.system(size: 12))
-                                .foregroundColor(palette.accent)
-                                .disabled(plan.terms.count <= 1)
+                            if !t.lessons.isEmpty {
+                                Button("清空") { pendingClear = t }
+                                    .font(.system(size: 12))
+                                    .foregroundColor(palette.accent)
+                            } else {
+                                Button("删除") { pendingDelete = t }
+                                    .font(.system(size: 12))
+                                    .foregroundColor(palette.accent)
+                                    .disabled(plan.terms.count <= 1 || plan.activeTerm == t.title)
+                            }
                         }
                     }
                     Button("＋ 新建学期") { addTerm() }
@@ -243,8 +250,14 @@ struct MeView: View {
         }
         .alert(item: $pendingDelete) { t in
             Alert(title: Text("删除学期"),
-                  message: Text("确定删除「\(t.title)」及其 \(t.lessons.count) 门课程吗？"),
+                  message: Text("确定删除「\(t.title)」吗？"),
                   primaryButton: .destructive(Text("删除")) { deleteTerm(t) },
+                  secondaryButton: .cancel(Text("取消")))
+        }
+        .alert(item: $pendingClear) { t in
+            Alert(title: Text("清空学期课程"),
+                  message: Text("确定清空「\(t.title)」的 \(t.lessons.count) 门课程吗？清空后课程为 0 时可再删除。"),
+                  primaryButton: .destructive(Text("清空")) { clearTerm(t) },
                   secondaryButton: .cancel(Text("取消")))
         }
     }
@@ -326,13 +339,21 @@ struct MeView: View {
         }
     }
 
-    private func deleteTerm(_ t: Term) {
+    private func clearTerm(_ t: Term) {
+        let backup = store.plan
         store.update { p in
-            let remaining = p.terms.filter { $0.title != t.title }
-            if !remaining.isEmpty {
-                p.terms = remaining
-                if p.activeTerm == t.title { p.activeTerm = remaining.first?.title ?? "" }
+            if let idx = p.terms.firstIndex(where: { $0.title == t.title }) {
+                p.terms[idx].lessons = []
             }
+        }
+        router.showUndo("已清空「\(t.title)」的 \(t.lessons.count) 门课程") { store.replace(backup) }
+        pendingClear = nil
+    }
+
+    private func deleteTerm(_ t: Term) {
+        guard t.lessons.isEmpty, t.title != store.plan.activeTerm else { pendingDelete = nil; return }
+        store.update { p in
+            p.terms.removeAll { $0.title == t.title }
         }
         pendingDelete = nil
     }

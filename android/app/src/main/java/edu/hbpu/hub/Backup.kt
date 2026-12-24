@@ -343,7 +343,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
     }
 
     if (showParts) {
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { showParts = false },
             title = { Text("选择要导出的数据") },
             text = {
@@ -382,7 +382,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
     val exportPwd = exportPass
     if (exportPwd != null) {
         var pwd by remember(exportPwd) { mutableStateOf("") }
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { exportPass = null },
             title = { Text("设置加密密码") },
             text = {
@@ -408,7 +408,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
     val importPwd = importPass
     if (importPwd != null) {
         var pwd by remember(importPwd) { mutableStateOf("") }
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { importPass = null; importBytes = null },
             title = { Text("输入备份密码") },
             text = {
@@ -440,7 +440,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
         val localTerms = p.terms.size
         val localLessons = p.terms.sumOf { it.lessons.size }
         val (backupTerms, backupLessons) = payloadSummary(payload)
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { pendingPayload = null },
             title = { Text("导入预览") },
             text = {

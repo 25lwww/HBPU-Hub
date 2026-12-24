@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
 
-class JwxtSystemActivity:ComponentActivity(){
+class JwxtSystemActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge();super.onCreate(savedInstanceState)
         setContent{
@@ -156,8 +156,9 @@ class JwxtSystemActivity:ComponentActivity(){
         val list=JwxtImport.parse(JwxtDirectParser.scheduleRaw(schedule))
         if(list.isEmpty()){status="课表为空";return}
         val plan=PlanStore.load(context);val term=plan.currentTerm(LocalDate.now())
-        val updated=plan.copy(terms=plan.terms.map{if(it.title==term.title)it.copy(lessons=list)else it})
-        PlanStore.save(context,updated);showImportConfirm=false;status="已导入 ${list.size} 门课程到「${term.title}」"
+        val updated=JwxtOnline.mergeSchedule(plan,term.title,list,JwxtSync.manualMigrated(context))
+        PlanStore.save(context,updated);JwxtSync.setManualMigrated(context);JwxtSync.record(context,"手动导课：${list.size} 门课程")
+        showImportConfirm=false;status="已导入 ${list.size} 门课程到「${term.title}」"
     }
     fun openGpaEdit(index:Int?){
         gpaEditIndex=index
@@ -219,13 +220,13 @@ class JwxtSystemActivity:ComponentActivity(){
         val image=captchaImage.orEmpty()
         val bytes=runCatching{AndroidBase64.decode(image,AndroidBase64.DEFAULT)}.getOrNull()
         val bmp=remember(image){if(bytes==null)null else runCatching{BitmapFactory.decodeByteArray(bytes,0,bytes.size)}.getOrNull()}
-        AlertDialog(onDismissRequest={captchaImage=null;captchaFlow=null;busy=false},title={Text("教务验证码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){if(bmp!=null)Image(bmp.asImageBitmap(),contentDescription="验证码",modifier=Modifier.fillMaxWidth().height(90.dp).background(Color.White));OutlinedTextField(value=captchaCode,onValueChange={captchaCode=it.filter{c->c.isLetterOrDigit()}.take(8)},label={Text("验证码")},singleLine=true)}},confirmButton={TextButton(onClick={submitCaptcha()},enabled=!busy){Text("登录")}},dismissButton={TextButton(onClick={captchaImage=null;captchaFlow=null;busy=false}){Text("取消")}})
+        HubAlertDialog(onDismissRequest={captchaImage=null;captchaFlow=null;busy=false},title={Text("教务验证码")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){if(bmp!=null)Image(bmp.asImageBitmap(),contentDescription="验证码",modifier=Modifier.fillMaxWidth().height(90.dp).background(Color.White));OutlinedTextField(value=captchaCode,onValueChange={captchaCode=it.filter{c->c.isLetterOrDigit()}.take(8)},label={Text("验证码")},singleLine=true)}},confirmButton={TextButton(onClick={submitCaptcha()},enabled=!busy){Text("登录")}},dismissButton={TextButton(onClick={captchaImage=null;captchaFlow=null;busy=false}){Text("取消")}})
     }
     if(showImportConfirm){
-        AlertDialog(onDismissRequest={showImportConfirm=false},title={Text("导入课表")},text={Text("将用当前教务课表覆盖本地当前学期的课程，是否继续？")},confirmButton={TextButton(onClick={importSchedule()}){Text("覆盖导入")}},dismissButton={TextButton(onClick={showImportConfirm=false}){Text("取消")}})
+        HubAlertDialog(onDismissRequest={showImportConfirm=false},title={Text("导入课表")},text={Text("将用当前教务课表覆盖本地当前学期的课程，是否继续？")},confirmButton={TextButton(onClick={importSchedule()}){Text("覆盖导入")}},dismissButton={TextButton(onClick={showImportConfirm=false}){Text("取消")}})
     }
     if(showGpaEdit){
-        AlertDialog(onDismissRequest={showGpaEdit=false},title={Text(if(gpaEditIndex==null)"添加 GPA 课程" else "编辑 GPA 课程")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+        HubAlertDialog(onDismissRequest={showGpaEdit=false},title={Text(if(gpaEditIndex==null)"添加 GPA 课程" else "编辑 GPA 课程")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             OutlinedTextField(value=gpaName,onValueChange={gpaName=it},label={Text("课程名称")},singleLine=true)
             OutlinedTextField(value=gpaCredit,onValueChange={gpaCredit=it},label={Text("学分")},singleLine=true)
             OutlinedTextField(value=gpaScore,onValueChange={gpaScore=it},label={Text("成绩（0-100）")},singleLine=true)

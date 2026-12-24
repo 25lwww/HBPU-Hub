@@ -8,7 +8,7 @@ import androidx.core.app.NotificationCompat
 
 /**
  * 后台常驻服务（参考 GKD 的 specialUse 前台服务策略）：
- * 只维持一条低优先级常驻通知，不做轮询、不持 WakeLock，静默低耗电。
+ * 维持一条低优先级常驻通知；进入课前提醒窗口后每秒检查、按分钟刷新倒计时文案。
  */
 class KeepAliveService:Service(){
  private val handler=android.os.Handler(android.os.Looper.getMainLooper())
@@ -18,6 +18,7 @@ class KeepAliveService:Service(){
   override fun run(){
    if(!running)return
    runCatching{ReminderTicker.watchDue(this@KeepAliveService)}
+   runCatching{syncCountdownNotification(this@KeepAliveService)}
    handler.postDelayed(this,1000L)
   }
  }
@@ -86,14 +87,34 @@ class KeepAliveService:Service(){
   const val KEY_ENABLED="enabled"
   @Volatile var running=false
   @Volatile private var instance:KeepAliveService?=null
+  @Volatile private var lastText:String=""
 
-  private fun buildNotification(c:Context):Notification{
-   val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-   val lessons=runCatching{PlanStore.load(c).on(java.time.LocalDate.now())}.getOrDefault(emptyList())
+  /** 常驻通知正文：课前提醒窗口内显示“距离某课上课还有X分钟，上课地点在…”，否则显示剩余课程数。 */
+  private fun keepAliveText(c:Context):String{
+   val plan=runCatching{PlanStore.load(c)}.getOrElse{return "今天没有课，时间由你把握"}
+   val today=java.time.LocalDate.now()
+   val lessons=runCatching{plan.on(today)}.getOrDefault(emptyList())
+   val nowMs=System.currentTimeMillis()
+   if(plan.enabled&&plan.start&&plan.minutes>0){
+    val active=lessons.mapNotNull{l->
+     val start=runCatching{
+      val raw=if(l.customStart.isNotBlank())l.customStart else times.getOrElse(l.first-1){times.last()}.substringBefore('-')
+      java.time.LocalTime.parse(raw)
+     }.getOrNull()?:return@mapNotNull null
+     val startMs=today.atTime(start).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+     val beginMs=startMs-plan.minutes*60_000L
+     if(nowMs>=beginMs&&nowMs<startMs)Triple(l,startMs,beginMs)else null
+    }.minByOrNull{it.second}
+    if(active!=null){
+     val l=active.first
+     val remain=((active.second-nowMs+59_999L)/60_000L).coerceAtLeast(1L)
+     return "距离${l.name}上课还有${remain}分钟，上课地点在${l.room.ifBlank{"待定"}}"
+    }
+   }
    val now=java.time.LocalTime.now()
    // 按每节课的「结束时间」判断：最后一节课进行中仍算剩余（还剩 1 节课），
    // 直到下课时间过了才显示“课都上完了”。
-   val text=when{
+   return when{
     lessons.isEmpty()->"今天没有课，时间由你把握"
     else->{
      val remaining=lessons.count{ l->
@@ -105,7 +126,18 @@ class KeepAliveService:Service(){
      when{ remaining<=0->"课都上完了，好好休息一下吧"; else->"还剩 $remaining 节课" }
     }
    }
-   return NotificationCompat.Builder(c,CHANNEL_ID)
+  }
+
+  private fun syncCountdownNotification(c:Context){
+   val text=keepAliveText(c)
+   if(text!=lastText)updateNotification(c)
+  }
+
+  private fun buildNotification(c:Context):Notification{
+   val open=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+   val text=keepAliveText(c)
+   lastText=text
+   val builder=NotificationCompat.Builder(c,CHANNEL_ID)
     .setSmallIcon(android.R.drawable.ic_menu_info_details)
     .setContentTitle("湖理校园通 · 后台运行中")
     .setContentText(text)
@@ -114,7 +146,8 @@ class KeepAliveService:Service(){
     .setPriority(NotificationCompat.PRIORITY_LOW)
     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     .setContentIntent(open)
-    .build()
+   if(text.startsWith("距离"))builder.setStyle(NotificationCompat.BigTextStyle().bigText(text))
+   return builder.build()
   }
 
   /** 课程数据变化/重排时刷新常驻通知里的“今天有 X 门课”。 */

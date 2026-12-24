@@ -205,9 +205,10 @@ struct JwxtSystemView: View {
         let list = JwxtImport.parse(JwxtDirectParser.scheduleRaw(schedule))
         if list.isEmpty { status = "课表为空"; return }
         let term = store.plan.currentTerm(HubDate.today)
-        store.update { plan in
-            if let idx = plan.terms.firstIndex(where: { $0.title == term.title }) { plan.terms[idx].lessons = list }
-        }
+        let merged = JwxtSyncIOS.updateSchedule(plan: store.plan, termTitle: term.title, incoming: list, alreadyMigrated: JwxtSyncIOS.manualMigrated)
+        store.replace(merged)
+        JwxtSyncIOS.setManualMigrated()
+        JwxtSyncIOS.record("手动导课：\(list.count) 门课程")
         showImportConfirm = false; status = "已导入 \(list.count) 门课程到「\(term.title)」"
     }
     private func openGpaEdit(_ index: Int?) {

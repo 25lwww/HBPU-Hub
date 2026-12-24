@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 @Composable fun EditDialog(initial:Lesson,close:()->Unit,save:(Lesson)->Unit,delete:()->Unit){
  var name by remember(initial.id){mutableStateOf(initial.name)};var room by remember(initial.id){mutableStateOf(initial.room)};var teacher by remember(initial.id){mutableStateOf(initial.teacher)};var weeks by remember(initial.id){mutableStateOf(initial.weeks)};var day by remember(initial.id){mutableIntStateOf(initial.day)};var first by remember(initial.id){mutableIntStateOf(initial.first)};var last by remember(initial.id){mutableIntStateOf(initial.last)};var date by remember(initial.id){mutableStateOf(initial.date)};var parity by remember(initial.id){mutableIntStateOf(initial.parity)};var color by remember(initial.id){mutableIntStateOf(if(initial.name.isBlank())kotlin.math.abs(initial.id.hashCode()%11) else initial.color)};var enabled by remember(initial.id){mutableStateOf(initial.enabled)}
- AlertDialog(onDismissRequest=close,title={Text(if(initial.name.isBlank())"添加课程" else "编辑课程")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ HubAlertDialog(onDismissRequest=close,title={Text(if(initial.name.isBlank())"添加课程" else "编辑课程")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
  OutlinedTextField(name,{name=it},label={Text("课程名称")},singleLine=true);OutlinedTextField(room,{room=it},label={Text("上课地点")},singleLine=true);OutlinedTextField(teacher,{teacher=it},label={Text("任课老师")},singleLine=true)
   if(date.isBlank()){
    Text("星期")

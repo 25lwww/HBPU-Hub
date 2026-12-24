@@ -8,11 +8,21 @@ val times = listOf("08:00-08:45","08:55-09:40","10:10-10:55","11:05-11:50","12:0
 fun LocalDate.monday() = minusDays(dayOfWeek.value-1L)
 fun Lesson.dateKey(d:LocalDate)=d.toString()
 fun stableColor(name:String):Int=((name.hashCode() and Int.MAX_VALUE)%11)
+/** 教务会在调课课程名前加「【调】」，与同一门课的正常名称视为同一门。 */
+fun courseTitleKey(name:String):String{
+ var t=name.trim()
+ while(true){
+  val n=t.replaceFirst(Regex("^(【调】|\\[调\\])\\s*"),"")
+  if(n==t)break
+  t=n
+ }
+ return t.trim()
+}
 @Serializable data class Lesson(
     val id:String=UUID.randomUUID().toString(), val name:String="", val room:String="", val teacher:String="",
     val weeks:String="1-21", val first:Int=1,val last:Int=2,val day:Int=1,val color:Int=0,
     val note:String="",val parity:Int=0,val date:String="",val skip:Set<String> = emptySet(),
-    val customStart:String="",val customEnd:String="",val enabled:Boolean=true
+    val customStart:String="",val customEnd:String="",val enabled:Boolean=true,val manual:Boolean=false
 ) {
     fun matches(d:LocalDate,w:Int):Boolean {
         if(d.toString() in skip) return false

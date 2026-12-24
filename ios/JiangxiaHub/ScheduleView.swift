@@ -49,6 +49,8 @@ struct ScheduleView: View {
     @State private var flashLessonId: String?
     @State private var flashOn = true
     @State private var scheduleAction: ScheduleActionIOS?
+    @State private var showImportPanel = false
+    @State private var syncReload = 0
 
     private let rowHeight: CGFloat = 64
 
@@ -72,6 +74,13 @@ struct ScheduleView: View {
                         .padding(.vertical, 3)
                 }
                 grid(term: term, monday: monday, plan: plan, palette: palette)
+                Text(JwxtSyncIOS.statusLine())
+                    .font(.system(size: 10))
+                    .foregroundColor(palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 2)
                 Text("单击课程进行编辑，长按可快捷调课/停课\n注：停课只会去掉当周这节课，不影响后续单双周安排")
                     .font(.system(size: 10))
                     .foregroundColor(palette.secondary)
@@ -82,11 +91,18 @@ struct ScheduleView: View {
             }
         }
         .background(palette.bg.ignoresSafeArea())
+        .overlay {
+            if showImportPanel {
+                JwxtImportPanelIOS(showing: $showImportPanel, onRefreshFinished: { syncReload += 1 })
+                    .environmentObject(store)
+                    .environmentObject(router)
+            }
+        }
         .navigationBarTitle("课表", displayMode: .inline)
         .sheet(item: $editorLesson) { lesson in
             CourseEditorView(lesson: lesson, isNew: editorIsNew, termTitle: term.title, palette: palette,
                              onSave: { saved in
-                                 saveLesson(saved)
+                                 saveLesson(saved, isNew: editorIsNew)
                                  editorLesson = nil
                              },
                              onDelete: {
@@ -185,7 +201,7 @@ struct ScheduleView: View {
                 Image(systemName: "chevron.right").foregroundColor(palette.fg)
             }
             .padding(.horizontal, 6)
-            Button(action: { router.sheet = .jwxtLogin }) {
+            Button(action: { showImportPanel = true }) {
                 Image(systemName: "calendar").foregroundColor(palette.fg)
             }
             .padding(.horizontal, 6)
@@ -372,14 +388,16 @@ struct ScheduleView: View {
         (0..<7).contains { term.on(HubDate.add(monday, days: $0)).isEmpty == false }
     }
 
-    private func saveLesson(_ lesson: Lesson) {
+    private func saveLesson(_ lesson: Lesson, isNew: Bool) {
         let termTitle = store.plan.currentTerm(date).title
         store.update { p in
             guard let idx = p.terms.firstIndex(where: { $0.title == termTitle }) else { return }
             if let existing = p.terms[idx].lessons.firstIndex(where: { $0.id == lesson.id }) {
                 p.terms[idx].lessons[existing] = lesson
             } else {
-                p.terms[idx].lessons.append(lesson)
+                var copy = lesson
+                if isNew { copy.manual = true }
+                p.terms[idx].lessons.append(copy)
             }
         }
     }
@@ -438,6 +456,7 @@ struct ScheduleView: View {
             moved.last = last
             moved.day = HubDate.weekday(target)
             moved.date = HubDate.string(target)
+            moved.manual = true
             p.terms[ti].lessons.append(moved)
         }
         router.showUndo("已调课：\(lesson.name) → \(HubDate.string(target)) 第\(first)-\(last)节") { store.replace(backup) }

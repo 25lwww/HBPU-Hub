@@ -37,7 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
 /** 我的页三个跳转板块共用的页面：权限设置 / 关于与开源致谢 / 声明与隐私边界 */
-class HubInfoActivity : ComponentActivity() {
+class HubInfoActivity : HapticActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val page = intent.getStringExtra("page") ?: "permissions"
@@ -93,7 +93,7 @@ private fun HubInfoScreen(page: String, onBack: () -> Unit) {
     }
 
     updatePrompt?.let { u ->
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { updatePrompt = null },
             title = { Text("发现新版本 ${u.version}") },
             text = { Text(u.notes.ifBlank { "建议更新到最新版本" }) },

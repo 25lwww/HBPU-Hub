@@ -53,6 +53,7 @@ final class PlanStore: ObservableObject {
         } else {
             plan = Plan.fresh()
         }
+        HubHaptics.shared.enabled = plan.haptic
     }
 
     /// 读取磁盘上的最新数据（App 回到前台、或从通知点进来时）
@@ -60,6 +61,7 @@ final class PlanStore: ObservableObject {
         guard let data = try? Data(contentsOf: fileURL), let p = try? Plan.decodeJSON(data) else { return }
         let q = Plan.migrated(p)
         if q != plan { plan = q; revision += 1 }
+        HubHaptics.shared.enabled = plan.haptic
     }
 
     func update(_ mutate: (inout Plan) -> Void) {
@@ -90,6 +92,7 @@ final class PlanStore: ObservableObject {
 
     private func persist() {
         let snapshot = plan
+        HubHaptics.shared.enabled = snapshot.haptic
         io.async { [fileURL] in
             if let data = try? JSONEncoder().encode(snapshot) {
                 try? data.write(to: fileURL, options: .atomic)

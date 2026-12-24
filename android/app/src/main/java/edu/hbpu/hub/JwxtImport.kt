@@ -36,7 +36,7 @@ object JwxtImport {
      * 以及同一门课混用单双周和普通周次，如 "2-4周(双),8-10周(双),17-18周"。
      * 后一种不能整门课套一个 parity，否则 17 这种奇数周会被丢掉。
      */
-    private fun parseWeeks(raw:String,defaultWeeks:String):Pair<String,Int>{
+    internal fun parseWeeks(raw:String,defaultWeeks:String):Pair<String,Int>{
         var text=raw.replace('（','(').replace('）',')').replace("第","")
         text=Regex("\\([^)]*节[^)]*\\)").replace(text," ")
         // 每一段（逗号分隔）单独记录自己的单双周，避免整门课共用一个 parity

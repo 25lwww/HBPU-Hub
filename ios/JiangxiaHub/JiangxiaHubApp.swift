@@ -17,6 +17,7 @@ struct JiangxiaHubApp: App {
             if phase == .active {
                 store.reload()
                 ReminderCenter.shared.reschedule(plan: store.plan)
+                JwxtSyncIOS.runIfDue(force: false)
             } else if phase == .background {
                 HubBackground.scheduleNextRefresh()
             }
@@ -29,6 +30,7 @@ final class HubAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationC
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         HubBackground.register()
+        HubHaptics.shared.install()
         return true
     }
 

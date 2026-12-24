@@ -116,7 +116,7 @@ object LexiaotongPrefs {
     val context=LocalContext.current.applicationContext
     var channel by remember{ mutableStateOf(LexiaotongPrefs.channel(context)) }
     var hint by remember{ mutableStateOf(LexiaotongPrefs.hintEnabled(context)) }
-    AlertDialog(
+    HubAlertDialog(
         onDismissRequest=onDismiss,
         title={Text("乐校通跳转设置")},
         text={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){

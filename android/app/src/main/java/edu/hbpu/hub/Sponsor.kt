@@ -27,7 +27,7 @@ fun SponsorButton(fg: Color) {
         Text("赞助", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     }
     if (showInfo) {
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest = { showInfo = false },
             title = { Text("赞助") },
             text = { Text("免费软件，喜欢可以赞助，如果发现软件有什么问题也欢迎反馈issue。") },
@@ -41,7 +41,7 @@ fun SponsorButton(fg: Color) {
         )
     }
     imageRes?.let { res ->
-        Dialog(onDismissRequest = { imageRes = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HubDialog(onDismissRequest = { imageRes = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().padding(24.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { imageRes = null }, contentAlignment = Alignment.Center) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Color.White) {
                     Image(

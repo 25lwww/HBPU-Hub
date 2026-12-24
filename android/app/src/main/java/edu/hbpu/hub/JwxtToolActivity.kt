@@ -41,7 +41,7 @@ fun openJwxtTool(context:Context,name:String){
 }
 
 /** In-app pages for 教务系统、网上办事大厅 and the 智慧后勤服务大厅 (宿舍购电/故障报修). */
-class JwxtToolActivity:ComponentActivity(){
+class JwxtToolActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

@@ -21,7 +21,7 @@ import androidx.compose.ui.window.DialogProperties
 @SuppressLint("SetJavaScriptEnabled")
 @Composable fun PangguaiCaptchaDialog(onDismiss:()->Unit,onVerify:(String)->Unit){
     var status by remember{mutableStateOf("正在加载阿里云安全验证…")}
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+    HubDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth(0.94f).padding(16.dp)){
             Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("胖乖生活安全验证",style=MaterialTheme.typography.titleMedium)

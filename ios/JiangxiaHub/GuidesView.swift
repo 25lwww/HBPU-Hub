@@ -41,12 +41,12 @@ struct GuideCard: View {
                 .frame(height: cardHeight)
                 Text(image.title)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(Color(hex: 0x202634))
+                    .foregroundColor(palette.fg)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white)
+            .background(palette.surface)
             .cornerRadius(16)
         }
         .buttonStyle(PlainButtonStyle())

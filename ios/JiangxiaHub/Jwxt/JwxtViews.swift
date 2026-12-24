@@ -347,14 +347,15 @@ struct JwxtLoginView: View {
             targetTitle = candidate
             let newLessons: [Lesson]
             if clear {
-                newLessons = lessons
+                newLessons = lessons.map { l in var c = l; c.manual = false; return c }
             } else {
-                let kept = term.lessons.filter { e in
-                    !lessons.contains { i in
-                        i.name == e.name && i.day == e.day && i.first == e.first && i.last == e.last
-                    }
+                let same: (Lesson, Lesson) -> Bool = { e, i in
+                    courseTitleKey(e.name) == courseTitleKey(i.name) && e.day == i.day && e.first == i.first && e.last == i.last
                 }
-                newLessons = kept + lessons
+                let manual = term.lessons.filter { $0.manual }
+                let kept = term.lessons.filter { e in !e.manual && !lessons.contains { same(e, $0) } }
+                let incoming = lessons.filter { i in !term.lessons.contains { e in e.manual && same(e, i) } }
+                newLessons = manual + kept + incoming.map { l in var c = l; c.manual = false; return c }
             }
             if let idx = p.terms.firstIndex(where: { $0.title == term.title }) {
                 p.terms[idx].title = candidate
@@ -363,6 +364,7 @@ struct JwxtLoginView: View {
             p.activeTerm = candidate
             createdTerm = p.terms.first(where: { $0.title == candidate })
         }
+        JwxtSyncIOS.record("手动导课：\(lessons.count) 门课程")
         modal = nil
         status = "已导入 \(lessons.count) 门课程到「\(targetTitle)」，请设定开学日期"
         if let created = createdTerm {

@@ -30,7 +30,7 @@ import java.time.LocalDate
 
 private const val LOGIN_URL="https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
 
-class JwxtActivity:ComponentActivity(){
+class JwxtActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -85,15 +85,18 @@ class JwxtActivity:ComponentActivity(){
             while(plan.terms.any{it.title=="$baseTitle ($n)"})n++
             targetTitle="$baseTitle ($n)"
         }
+        val same={a:Lesson,b:Lesson->courseTitleKey(a.name)==courseTitleKey(b.name)&&a.day==b.day&&a.first==b.first&&a.last==b.last}
         val newLessons=if(clear)lessons else{
-            val kept=term.lessons.filterNot{e->lessons.any{i->i.name==e.name&&i.day==e.day&&i.first==e.first&&i.last==e.last}}
-            kept+lessons
+            val kept=term.lessons.filter{e->e.manual||lessons.none{i->same(e,i)}}
+            val incoming=lessons.filter{i->term.lessons.none{e->e.manual&&same(e,i)}}
+            kept+incoming
         }
         val updatedTerms=plan.terms.map{t->if(t.title==term.title)t.copy(title=targetTitle,lessons=newLessons)else t}
         val updated=plan.copy(terms=updatedTerms,activeTerm=targetTitle)
         PlanStore.save(context,updated)
         pendingImport=null
         status="已导入 ${lessons.size} 门课程到「$targetTitle」，请设定开学日期"
+        JwxtSync.record(context,"手动导课：${lessons.size} 门课程")
         termSetup=updatedTerms.firstOrNull{it.title==targetTitle}
     }
     fun extract(){
@@ -164,7 +167,7 @@ class JwxtActivity:ComponentActivity(){
     }
 
     if(showHelp){
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest={showHelp=false},
             title={Text("课表导入教程")},
             text={Column(Modifier.verticalScroll(rememberScrollState())){
@@ -192,7 +195,7 @@ class JwxtActivity:ComponentActivity(){
     }
 
     pendingImport?.let{lessons->
-        AlertDialog(
+        HubAlertDialog(
             onDismissRequest={pendingImport=null},
             title={Text("导入课表")},
             text={Text("识别到 ${pendingTermTitle.ifBlank{"当前学期"}} · ${lessons.size} 门课程。\n清空并导入：清空当前学期的课程后导入。\n覆盖：保留当前学期其他课程，只覆盖名称、星期、节次相同的课程。")},

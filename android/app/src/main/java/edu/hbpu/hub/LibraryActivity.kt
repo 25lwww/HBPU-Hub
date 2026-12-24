@@ -32,7 +32,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-class LibraryActivity:ComponentActivity(){
+class LibraryActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge();super.onCreate(savedInstanceState)
         setContent{
@@ -246,7 +246,7 @@ private fun defaultLibraryDate():LocalDate{
         }
         return null
     }
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+    HubDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(shape=RoundedCornerShape(20.dp),modifier=Modifier.fillMaxWidth(0.94f).padding(16.dp)){
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(seat.devName,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)

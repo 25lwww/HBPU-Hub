@@ -12,12 +12,12 @@ data class UpdateInfo(val version:String,val notes:String,val url:String,val mus
 /**
  * 从 GitHub 仓库的 latest Release 检查更新（Android 取 .apk 资源）。
  * 优先走 gh-proxy 加速接口（支持 REST API 代理），失败才回退官方 api.github.com；
- * 下载链接按版本号统一改写成 v4.gh-proxy.org 加速直链。
+ * 下载链接按版本号统一改写成 v6.gh-proxy.org 加速直链。
  */
 object GitHubUpdate {
     private const val API_PROXY="https://gh-proxy.com/https://api.github.com/repos/25lwww/HBPU-Hub/releases/latest"
     private const val API_OFFICIAL="https://api.github.com/repos/25lwww/HBPU-Hub/releases/latest"
-    private const val DOWNLOAD_PROXY_PREFIX="https://v4.gh-proxy.org/https://github.com/25lwww/HBPU-Hub/releases/download"
+    private const val DOWNLOAD_PROXY_PREFIX="https://v6.gh-proxy.org/https://github.com/25lwww/HBPU-Hub/releases/download"
     private const val PAGE_PROXY="https://gh-proxy.com/#https://github.com/25lwww/HBPU-Hub/releases/latest"
 
     fun fetch():GithubRelease?=fetchFrom(API_PROXY)?:fetchFrom(API_OFFICIAL)
@@ -49,8 +49,13 @@ object GitHubUpdate {
     }.getOrNull()
 
     fun isNewer(remote:String,local:String):Boolean{
-        val a=remote.trim().removePrefix("v").split(".").map{it.toIntOrNull()?:0}
-        val b=local.trim().removePrefix("v").split(".").map{it.toIntOrNull()?:0}
+        // 0.7.21 是特殊版本号，按 0.7.2.1 语义比较。
+        fun parts(s:String):List<Int>{
+            val t=s.trim().removePrefix("v").removePrefix("V")
+            if(t=="0.7.21")return listOf(0,7,2,1)
+            return t.split(".").map{it.toIntOrNull()?:0}
+        }
+        val a=parts(remote);val b=parts(local)
         for(i in 0 until maxOf(a.size,b.size)){
             val x=a.getOrElse(i){0};val y=b.getOrElse(i){0}
             if(x!=y)return x>y

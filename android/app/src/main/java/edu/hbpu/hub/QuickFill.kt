@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
     var account by remember{mutableStateOf(saved?.first.orEmpty())}
     var password by remember{mutableStateOf(saved?.second.orEmpty())}
     var error by remember{mutableStateOf("")}
-    AlertDialog(
+    HubAlertDialog(
         onDismissRequest=onDismiss,
         title={Text("教务账密")},
         text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){

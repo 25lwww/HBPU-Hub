@@ -149,6 +149,10 @@ final class ReminderCenter {
     }
 }
 
+private final class BackgroundTaskLatch {
+    var done = false
+}
+
 enum HubBackground {
     static let refreshID = "edu.hbpu.hub.refresh"
 
@@ -161,9 +165,18 @@ enum HubBackground {
             let plan = PlanStore.shared.plan
             ReminderCenter.shared.reschedule(plan: plan)
             HubBackground.scheduleNextRefresh()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                t.setTaskCompleted(success: true)
+            let latch = BackgroundTaskLatch()
+            func finish() {
+                DispatchQueue.main.async {
+                    guard !latch.done else { return }
+                    latch.done = true
+                    t.setTaskCompleted(success: true)
+                }
             }
+            JwxtSyncIOS.runIfDue(force: false) { _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { finish() }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 22) { finish() }
         }
     }
 

@@ -32,7 +32,7 @@ import java.time.YearMonth
         calculated>term.count->"按此日期已到第 ${calculated} 周，超过本学期 ${term.count} 周"
         else->"按此日期，今天是第 ${calculated} 周"
     }
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+    HubDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Box(Modifier.fillMaxSize().padding(16.dp),contentAlignment=Alignment.Center){
             Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surface,tonalElevation=8.dp,modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(18.dp)){

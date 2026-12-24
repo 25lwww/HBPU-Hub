@@ -47,7 +47,7 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
-class ZhiyuanhuiActivity:ComponentActivity(){
+class ZhiyuanhuiActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

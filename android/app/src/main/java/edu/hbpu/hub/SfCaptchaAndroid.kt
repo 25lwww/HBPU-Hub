@@ -62,7 +62,7 @@ private fun proxyGeetest(url: String): WebResourceResponse? {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable fun SfCaptchaDialog(onDismiss: () -> Unit, onPayload: (Map<String, String>) -> Unit) {
     var status by remember { mutableStateOf("正在加载验证，请稍候…") }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    HubDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(0.9f).padding(16.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("顺丰安全验证", style = MaterialTheme.typography.titleMedium)

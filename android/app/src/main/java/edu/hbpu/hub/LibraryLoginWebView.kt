@@ -34,7 +34,7 @@ import org.json.JSONTokener
             runCatching{web?.stopLoading();web?.destroy()}
         }
     }
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+    HubDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
         Surface(modifier=Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){

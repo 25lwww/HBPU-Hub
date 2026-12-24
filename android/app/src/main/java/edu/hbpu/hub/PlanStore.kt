@@ -18,11 +18,14 @@ object PlanStore {
         if(!sp.getBoolean("defaults_v2",false)){
             val np=p.copy(enabled=true,start=true,minutes=10,end=true,endMinutes=0,summary=true,summaryTime="21:00",sound=0,full=false,showOtherWeeks=false,theme=0)
             sp.edit().putString("data",json.encodeToString(np)).putBoolean("defaults_v2",true).apply()
+            HapticSettings.sync(np.haptic)
             return np
         }
+        HapticSettings.sync(p.haptic)
         return p
     }
     fun save(c:Context,p:Plan) {
+        HapticSettings.sync(p.haptic)
         c.getSharedPreferences("plan",0).edit().putString("data",json.encodeToString(p)).apply()
         Thread({ reschedule(c); refreshWidgets(c) },"hub-plan-save").start()
     }

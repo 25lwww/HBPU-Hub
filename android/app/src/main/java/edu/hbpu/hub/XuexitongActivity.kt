@@ -95,7 +95,7 @@ object XtStore {
 
 data class XtNotice(val id: String, val title: String, val content: String, val sender: String, val time: String, val category: String, val url: String, val exam: Boolean)
 
-class XuexitongActivity : ComponentActivity() {
+class XuexitongActivity : HapticActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF5577D8), background = Color(0xFFF8F9FC), surface = Color.White)) { StudyScreen { finish() } } }
@@ -256,7 +256,7 @@ private fun collectChaoxingCookies(): String {
     }
     if (showManage) {
         val uid = runCatching { java.net.URLDecoder.decode(XtStore.cookies(ctx).split(';').map { it.trim() }.firstOrNull { it.startsWith("_uid=") || it.startsWith("UID=") }?.substringAfter('=').orEmpty(), "UTF-8") }.getOrDefault("")
-        AlertDialog(onDismissRequest = { showManage = false }, title = { Text("学习通账号管理") },
+        HubAlertDialog(onDismissRequest = { showManage = false }, title = { Text("学习通账号管理") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("个人学习通信息", fontWeight = FontWeight.SemiBold)
@@ -273,7 +273,7 @@ private fun collectChaoxingCookies(): String {
         )
     }
     detail?.let { n ->
-        AlertDialog(onDismissRequest = { detail = null }, title = { Text(n.title) },
+        HubAlertDialog(onDismissRequest = { detail = null }, title = { Text(n.title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${n.category} · ${listOf(n.sender, n.time).filter { it.isNotBlank() }.joinToString(" · ")}", fontSize = 12.sp, color = Color(0xFF747D8D))
