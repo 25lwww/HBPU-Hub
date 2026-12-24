@@ -186,8 +186,9 @@ class MainActivity:ComponentActivity(){
    "慧新易校"->{activity.startActivity(android.content.Intent(activity,HuiXinActivity::class.java))}
    "胖乖生活"->{activity.startActivity(android.content.Intent(activity,PangguaiActivity::class.java))}
    "图书馆预约"->{activity.startActivity(android.content.Intent(activity,LibraryActivity::class.java))}
+   "教务系统"->{activity.startActivity(android.content.Intent(activity,JwxtSystemActivity::class.java))}
    "生活","我的","课表"->{if(name=="课表"){date=LocalDate.now();runCatching{resetWidgetsToToday(activity)}};section=name}
-   "教务系统","网上办事大厅"->openJwxtTool(activity,name)
+   "网上办事大厅"->openJwxtTool(activity,name)
    "宿舍购电"->{val ok=LifeLinks.openWechat(activity);Toast.makeText(activity,if(ok)"购电入口：公众号->湖北理工学院->服务->智慧服务大厅->宿舍购电" else "未检测到微信，请先安装微信",Toast.LENGTH_LONG).show()}
    "乐校通"->LifeLinks.jumpLexiaotong(activity)
    "乐校通设置"->showLexSettings=true
@@ -604,7 +605,7 @@ class MainActivity:ComponentActivity(){
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun ShortcutEditor(current:List<String>,close:()->Unit,save:(List<String>)->Unit){
- val allChoices=listOf("趣智校园","志愿汇","运动世界","慧新易校","胖乖生活","图书馆预约","快递取件","宿舍购电","网上办事大厅","必备指南","学校官网")
+ val allChoices=listOf("趣智校园","志愿汇","运动世界","慧新易校","胖乖生活","图书馆预约","教务系统","快递取件","宿舍购电","网上办事大厅","必备指南","学校官网")
  var selected by remember{mutableStateOf(current.toSet())}
  var items by remember{mutableStateOf((current.filter{it in allChoices}+allChoices.filter{it !in current}).distinct())}
  var dragging by remember{mutableStateOf<String?>(null)}
@@ -664,6 +665,7 @@ class MainActivity:ComponentActivity(){
    "慧新易校" to "电费查询 · 余额提醒",
    "胖乖生活" to "洗衣洗鞋 · 设备查询",
    "图书馆预约" to "选座 · 签到 · 预约",
+   "教务系统" to "成绩 · 课表 · GPA",
    "快递取件" to "取件 / 身份码",
    "宿舍购电" to "智慧后勤服务大厅",
    "网上办事大厅" to "选课 · 成绩 · 考试",

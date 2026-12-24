@@ -27,6 +27,9 @@ Copyright 2026 湖理校园通项目贡献者
 
 - Cleanwash — https://github.com/MRhuang-zy/Cleanwash （MIT；胖乖生活设备二维码格式与支付宝小程序入口参考）
 
+- BillHughChen03/ZFCheckScores — https://github.com/BillHughChen03/ZFCheckScores （Apache-2.0；正方教务接口与 GPA 字段参考）
+- BillHughChen03/GPA_HBPU — https://github.com/BillHughChen03/GPA_HBPU （湖北理工 GPA 规则参考，无 LICENSE，未复制源码）
+
 - YYYYYuanZi/HBLGLIB — https://github.com/YYYYYuanZi/HBLGLIB （湖北理工图书馆预约接口参考，无 LICENSE，仅参考接口事实，未复制源码）
 
 LinYu 移植文件保留版权归属并按 MIT 分发。其他参考项目目前只引用，不复制其代码或资源；其具体代码许可证仍须在未来实际复用前逐项审查。

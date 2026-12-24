@@ -13,6 +13,7 @@ enum HubSheet: Identifiable {
     case huixin
     case pangguai
     case library
+    case jwxtSystem
 
     var id: String {
         switch self {
@@ -27,6 +28,7 @@ enum HubSheet: Identifiable {
         case .huixin: return "huixin"
         case .pangguai: return "pangguai"
         case .library: return "library"
+        case .jwxtSystem: return "jwxtSystem"
         }
     }
 }
@@ -49,6 +51,7 @@ struct HubSheetView: View {
         case .huixin: HuiXinView()
         case .pangguai: PangguaiView()
         case .library: LibraryView()
+        case .jwxtSystem: JwxtSystemView()
         }
     }
 }
@@ -102,7 +105,7 @@ final class HubRouter: ObservableObject {
         case "图书馆预约": sheet = .library
         case "快递取件", "快递取件码": sheet = .express
         case "必备指南": sheet = .guides
-        case "教务系统": sheet = .jwxtTool("教务系统")
+        case "教务系统": sheet = .jwxtSystem
         case "网上办事大厅": sheet = .jwxtTool("网上办事大厅")
         case "学校官网": sheet = .jwxtTool("学校官网")
         case "乐校通": showToast(LifeLinks.jumpLexiaotong())
