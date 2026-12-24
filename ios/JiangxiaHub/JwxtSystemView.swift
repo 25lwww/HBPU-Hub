@@ -120,7 +120,7 @@ struct JwxtSystemView: View {
         busy = true; status = "正在登录教务系统…"
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let flow = api.LoginFlow()
+                let flow = JwxtDirectApi.LoginFlow()
                 if let image = try flow.prepare() {
                     DispatchQueue.main.async { self.loginFlow = flow; self.captchaImage = image; self.captchaCode = ""; self.busy = false; self.status = "请输入验证码" }
                 } else {
