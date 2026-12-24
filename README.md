@@ -160,6 +160,11 @@
 
 ## 最近更新
 
+### v0.14.2（江夏 0.7.2 修复移植）
+- 移植江夏校园通 v0.7.2 修复：双端课表导入支持混合单双周与列表视图解析；Android 修复下课提醒提前触发问题。
+- 软件开源致谢新增「江夏校园通 (Jiangxia-Hub)」并置顶；README 同步。
+- 版本号 Android 0.14.2（107）/ iOS 0.14.2（77）。
+
 ### v0.14.1（生活页与致谢）
 - 生活页移除「宿舍购电」；按指定顺序重排：趣智校园、胖乖生活、快递取件、慧新易校、运动世界、志愿汇、图书馆预约、必备指南、教务系统、网上办事大厅、学校官网。
 - 开源致谢补充所有已参考项目：PTU Campus、Cleanwash、HBLGLIB、ZFCheckScores、GPA_HBPU、zfn_api、ydsj-auto、astrbot_plugin_nuist_power 等。
@@ -363,7 +368,7 @@ A：可以。新版导出的 `jxhub-backup` 加密 JSON 在 Android / iOS 均可
 
 ## 开源致谢
 
-- [江夏校园通](https://github.com/25lwww/jiangxia-hub)（本项目的上游工程，Apache-2.0）
+- [江夏校园通 (Jiangxia-Hub)](https://github.com/25lwww/jiangxia-hub)（本项目的上游工程，Apache-2.0）
 - [CampusHub-User](https://github.com/qianyumeng0228/CampusHub-User)（相关功能参考）
 - [WUTer-pocket](https://github.com/adrian147258/WUTer-pocket)（相关功能参考）
 - [LinYu](https://github.com/yehu-imei/linyu)（蓝牙水控协议、签名与流程的逆向成果）

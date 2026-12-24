@@ -12,6 +12,18 @@ class Alerts: BroadcastReceiver() {
   if(intent.action=="edu.hbpu.hub.ALERT.REPLAN"){reschedule(context);refreshWidgets(context);return}
   if(intent.action=="edu.hbpu.hub.ALERT.KEEPALIVE"){KeepAliveService.updateNotification(context);return}
   if(intent.action=="edu.hbpu.hub.ALERT.WAKE"){ReminderTicker.schedule(context);return}
+  // 部分厂商的闹钟会提前投递；带计划时间的提醒只有到点（留 1.5 秒容差）才发，提前到的按原时间重排一次。
+  val plannedAt=intent.getLongExtra("at",0L)
+  if(plannedAt>0L&&System.currentTimeMillis()+1500L<plannedAt){
+   runCatching{
+    val am=context.getSystemService(AlarmManager::class.java)
+    val key=intent.getStringExtra("notifyKey")?:intent.action?:return@runCatching
+    val pi=PendingIntent.getBroadcast(context,key.hashCode(),Intent(intent),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    if(Build.VERSION.SDK_INT<31||am.canScheduleExactAlarms())am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,plannedAt,pi)
+    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,plannedAt,pi)
+   }
+   return
+  }
   if(intent.action==ACTION_FIRE){
    val title=intent.getStringExtra("title")?:"课程提醒";val body=intent.getStringExtra("body")?:"课程即将开始"
    val day=intent.getStringExtra("date")?:LocalDate.now().toString();val lesson=intent.getStringExtra("lesson")?:""
@@ -101,6 +113,7 @@ fun reschedule(c:Context){
   if(spec.at<nextAt){nextAt=spec.at;nextLabel=spec.title+" · "+java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.CHINA).format(java.util.Date(spec.at))}
   val intent=Intent(c,Alerts::class.java).setAction("edu.hbpu.hub.ALERT.$code")
    .putExtra("title",spec.title).putExtra("body",spec.body).putExtra("date",spec.day).putExtra("lesson",spec.lesson).putExtra("notifyKey",spec.key)
+   .putExtra("at",spec.at)
   val pi=PendingIntent.getBroadcast(c,code,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   var ok=false
   if(canExact){try{am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,spec.at,pi);ok=true;exactUsed=true}catch(_:SecurityException){}}
@@ -129,7 +142,7 @@ fun sendTestNotification(c:Context){
  val nm=c.getSystemService(NotificationManager::class.java)
  val intent=Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
  val pi=PendingIntent.getActivity(c,999001,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
- val text="这是一条来自湖理校园通的测试通知，说明通知渠道工作正常。"
+ val text="这是一条来自江夏校园通的测试通知，说明通知渠道工作正常。"
  nm.notify(999001,NotificationCompat.Builder(c,channel)
   .setSmallIcon(android.R.drawable.ic_dialog_info)
   .setContentTitle("测试通知")
@@ -238,7 +251,8 @@ object ReminderTicker{
  private val handler=android.os.Handler(android.os.Looper.getMainLooper())
  private var task:Runnable?=null
  @Volatile private var wakeLock:android.os.PowerManager.WakeLock?=null
- private const val NEAR_MS=3*60_000L
+ // 提前唤醒只用于在闹钟前拿到短时 WakeLock，不能把提前量当成提醒时间；20 秒足够，也不会出现提前几分钟发通知。
+ private const val NEAR_MS=20_000L
  private const val RC_WAKE=0x4A5852
  fun schedule(c:Context){
   val ctx=c.applicationContext

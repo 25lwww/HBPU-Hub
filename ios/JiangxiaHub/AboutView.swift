@@ -15,6 +15,7 @@ struct AboutView: View {
     @State private var checking = false
 
     private let credits: [(String, String)] = [
+        ("江夏校园通 (Jiangxia-Hub)", "https://github.com/25lwww/jiangxia-hub"),
         ("CampusHub-User", "https://github.com/qianyumeng0228/CampusHub-User"),
         ("WUTer-pocket", "https://github.com/adrian147258/WUTer-pocket"),
         ("Android Design System Skills", "https://github.com/Yang-Ya-Chao/android-design-system-skills"),

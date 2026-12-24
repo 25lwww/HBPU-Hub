@@ -31,32 +31,60 @@ enum JwxtImport {
         return result
     }
 
-    /// 处理 "2-5周,9-19周"、"(1-2节)2-5周,9-19周"、"1-16周(双)" 等写法
+    /// 处理 "2-5周,9-19周"、"(1-2节)2-5周,9-19周"、"1-16周(双)" 等写法，
+    /// 以及同一门课混用单双周和普通周次，如 "2-4周(双),8-10周(双),17-18周"。
+    /// 后一种不能整门课套一个 parity，否则 17 这种奇数周会被丢掉。
     static func parseWeeks(_ raw: String, defaultWeeks: String) -> (weeks: String, parity: Int) {
         var text = raw.replacingOccurrences(of: "（", with: "(")
             .replacingOccurrences(of: "）", with: ")")
             .replacingOccurrences(of: "第", with: "")
         text = replaceRegex("\\([^)]*节[^)]*\\)", in: text, with: " ")
-        var parity = 0
-        if text.contains("单周") || text.contains("(单)") { parity = 1 }
-        else if text.contains("双周") || text.contains("(双)") { parity = 2 }
-        var cleaned = text
-        for token in ["单周", "双周", "(单)", "(双)"] {
-            cleaned = cleaned.replacingOccurrences(of: token, with: "")
+        // 每一段（逗号分隔）单独记录自己的单双周，避免整门课共用一个 parity
+        var segments: [(ranges: [(Int, Int)], parity: Int)] = []
+        for seg in text.components(separatedBy: CharacterSet(charactersIn: ",，、;；")) {
+            let s = seg.trimmingCharacters(in: .whitespaces)
+            if s.isEmpty { continue }
+            let parity = s.contains("单") ? 1 : (s.contains("双") ? 2 : 0)
+            var ranges: [(Int, Int)] = []
+            for m in matches("(\\d+)(?:\\s*[-~—至到]\\s*(\\d+))?", in: s) {
+                guard m.count >= 2, let a = Int(m[1]), (1...53).contains(a) else { continue }
+                let end = Int(m[2]) ?? a
+                let b = end < a ? a : min(end, 53)
+                if !ranges.contains(where: { $0.0 == a && $0.1 == b }) { ranges.append((a, b)) }
+            }
+            if !ranges.isEmpty { segments.append((ranges, parity)) }
         }
-        let found = matches("(\\d+)(?:\\s*[-~—至到]\\s*(\\d+))?", in: cleaned)
+        if segments.isEmpty { return (defaultWeeks, 0) }
+        let parities = Set(segments.map { $0.parity })
+        // 所有分段都是同一种单/双周时保留紧凑写法，如 1-16周(双) → weeks=1-16, parity=2
+        if parities.count == 1, let p = parities.first, p != 0 {
+            var tokens: [String] = []
+            var seen = Set<String>()
+            for seg in segments {
+                for (a, b) in seg.ranges {
+                    let token = a == b ? "\(a)" : "\(a)-\(b)"
+                    if seen.insert(token).inserted { tokens.append(token) }
+                }
+            }
+            return (tokens.joined(separator: ","), p)
+        }
+        // 混用写法：带单/双周的分段展开为具体周次，普通分段保留区间
         var tokens: [String] = []
         var seen = Set<String>()
-        for m in found {
-            guard m.count >= 3, let a = Int(m[1]) else { continue }
-            if a < 1 || a > 53 { continue }
-            var token = String(a)
-            if let end = Int(m[2]), end != a {
-                token = "\(a)-\(min(max(end, a), 53))"
+        for seg in segments {
+            for (a, b) in seg.ranges {
+                if seg.parity == 0 {
+                    let token = a == b ? "\(a)" : "\(a)-\(b)"
+                    if seen.insert(token).inserted { tokens.append(token) }
+                } else {
+                    for w in a...b where w % 2 == seg.parity % 2 {
+                        let token = "\(w)"
+                        if seen.insert(token).inserted { tokens.append(token) }
+                    }
+                }
             }
-            if seen.insert(token).inserted { tokens.append(token) }
         }
-        return (tokens.isEmpty ? defaultWeeks : tokens.joined(separator: ","), parity)
+        return (tokens.isEmpty ? defaultWeeks : tokens.joined(separator: ","), 0)
     }
 
     static func normalizeTermTitle(_ raw: String) -> String {
@@ -96,52 +124,60 @@ enum JwxtImport {
     Array.prototype.forEach.call(cells,function(td){
       var id=(td.id||'').trim();
       var m=id.match(/^(\d+)-(\d+)\b/);
-      var day=m?parseInt(m[1],10):0;
-      var start=m?parseInt(m[2],10):0;
+      if(!m)return;
+      var day=parseInt(m[1],10);
+      var start=parseInt(m[2],10);
+      if(!day||!start)return;
       var rs=td.rowSpan||1;
       Array.prototype.forEach.call(td.querySelectorAll('.timetable_con'),function(con){
         var tEl=con.querySelector('.title');
         var title=clean(tEl?tEl.textContent:'');
         if(!title)return;
         var d=periodsOf(con);
+        var all=clean(con.textContent);
+        function field(label){
+          var re=new RegExp(label+'\\s*[:：]\\s*(.*?)(?=\\s*(?:上课地点|教师|教学班|教学班组成|考核方式|选课备注|课程学时组成|周学时|总学时|学分)\\s*[:：]|$)');
+          var m=all.match(re);
+          return m?m[1].trim():'';
+        }
         var pm=d.periodsText.match(/(\d+)\s*[-~—至到]\s*(\d+)\s*节/);
         var p1=pm?parseInt(pm[1],10):start;
         var p2=pm?parseInt(pm[2],10):(start+rs-1);
-        if(!p1){p1=1;p2=Math.max(1,p2||1);}
         var weeksText=d.periodsText.replace(/\([^)]*节[^)]*\)/g,' ').replace(/（[^）]*节[^）]*）/g,' ').trim();
-        out.push(emit(day||1,p1,p2,title,weeksText,d.room,d.teacher));
+        if(!weeksText)weeksText=field('周数');
+        var room=d.room||field('上课地点');
+        var teacher=d.teacher||field('教师');
+        out.push(emit(day,p1,p2,title,weeksText,room,teacher));
       });
     });
   }
-  if(out.length===0){
-    var list=document.getElementById('kblist_table');
-    if(list){
-      Array.prototype.forEach.call(list.querySelectorAll('tbody[id^="xq_"]'),function(tb){
-        var day=parseInt((tb.id||'').replace('xq_',''),10)||0;
-        Array.prototype.forEach.call(tb.querySelectorAll('tr'),function(tr){
-          var fest=tr.querySelector('span.festival');
-          var con=tr.querySelector('.timetable_con');
-          if(!fest||!con)return;
-          var tEl=con.querySelector('.title');
-          var title=clean(tEl?tEl.textContent:'');
-          if(!title)return;
-          var ft=clean(fest.textContent);
-          var fm=ft.match(/(\d+)\s*[-~—至到]\s*(\d+)/);
-          var p1=fm?parseInt(fm[1],10):(parseInt(ft.replace(/\D/g,''),10)||1);
-          var p2=fm?parseInt(fm[2],10):p1;
-          var weeksText='',room='',teacher='';
-          var fonts=con.querySelectorAll('p font');
-          if(!fonts.length)fonts=con.querySelectorAll('font');
-          Array.prototype.forEach.call(fonts,function(f){
-            var t=clean(f.textContent);
-            var wm=t.match(/周数\s*[:：]\s*(.*)/);if(wm)weeksText=wm[1];
-            var rm=t.match(/上课地点\s*[:：]\s*(.*)/);if(rm)room=rm[1];
-            var tm=t.match(/教师\s*[:：]\s*(.*)/);if(tm)teacher=tm[1];
-          });
-          out.push(emit(day,p1,p2,title,weeksText,room,teacher));
-        });
+  var list=document.getElementById('kblist_table');
+  if(list){
+    Array.prototype.forEach.call(list.querySelectorAll('tbody[id^="xq_"]'),function(tb){
+      var day=parseInt((tb.id||'').replace('xq_',''),10)||0;
+      if(!day)return;
+      var curFest='';
+      Array.prototype.forEach.call(tb.querySelectorAll('tr'),function(tr){
+        var fest=tr.querySelector('span.festival');
+        if(fest)curFest=clean(fest.textContent);
+        var con=tr.querySelector('.timetable_con');
+        if(!con||!curFest)return;
+        var tEl=con.querySelector('.title');
+        var title=clean(tEl?tEl.textContent:'');
+        if(!title)return;
+        var ft=curFest;
+        var fm=ft.match(/(\d+)\s*[-~—至到]\s*(\d+)/);
+        var p1=fm?parseInt(fm[1],10):(parseInt(ft.replace(/\D/g,''),10)||1);
+        var p2=fm?parseInt(fm[2],10):p1;
+        var all=clean(con.textContent);
+        function field(label){
+          var re=new RegExp(label+'\\s*[:：]\\s*(.*?)(?=\\s*(?:上课地点|教师|教学班|教学班组成|考核方式|选课备注|课程学时组成|周学时|总学时|学分)\\s*[:：]|$)');
+          var m=all.match(re);
+          return m?m[1].trim():'';
+        }
+        out.push(emit(day,p1,p2,title,field('周数'),field('上课地点'),field('教师')));
       });
-    }
+    });
   }
   return out.join('\u001E');
 })()

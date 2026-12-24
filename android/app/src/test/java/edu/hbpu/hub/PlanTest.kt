@@ -42,4 +42,14 @@ class PlanTest {
   val current=term.copy(lessons=listOf(Lesson(name="本周",day=3,weeks="3",first=2,last=2)))
   assertTrue(current.onWithStatus(d).single().second)
  }
+
+ @Test fun endReminderImmediateFiresAtExactEndTime(){
+  val term=Term(start="2026-08-31",count=25,lessons=listOf(Lesson(name="人工智能导论",weeks="1-21",first=3,last=4,day=4)))
+  val p=Plan(terms=listOf(term),activeTerm=term.title,end=true,endMinutes=0,summary=false)
+  val day=LocalDate.parse("2026-12-24")
+  val endSpec=reminderSpecs(p,day).firstOrNull{it.key.endsWith("|end")}
+  assertNotNull(endSpec)
+  val expected=day.atTime(11,50).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+  assertEquals(expected,endSpec!!.at)
+ }
 }

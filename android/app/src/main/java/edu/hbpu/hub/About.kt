@@ -55,6 +55,7 @@ object AppMeta {
                 }){Text("GitHub仓库")}
             }
             listOf(
+                "江夏校园通 (Jiangxia-Hub)" to "https://github.com/25lwww/jiangxia-hub",
                 "CampusHub-User" to "https://github.com/qianyumeng0228/CampusHub-User",
                 "WUTer-pocket" to "https://github.com/adrian147258/WUTer-pocket",
                 "Android Design System Skills" to "https://github.com/Yang-Ya-Chao/android-design-system-skills",

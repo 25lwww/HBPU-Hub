@@ -31,22 +31,48 @@ object JwxtImport {
         return result.distinctBy{listOf(it.name,it.day,it.first,it.last,it.weeks,it.room,it.teacher,it.parity)}
     }
 
-    /** Handles formats like "2-5周,9-19周", "(1-2节)2-5周,9-19周", "1-16周(双)" */
+    /**
+     * Handles formats like "2-5周,9-19周", "(1-2节)2-5周,9-19周", "1-16周(双)"，
+     * 以及同一门课混用单双周和普通周次，如 "2-4周(双),8-10周(双),17-18周"。
+     * 后一种不能整门课套一个 parity，否则 17 这种奇数周会被丢掉。
+     */
     private fun parseWeeks(raw:String,defaultWeeks:String):Pair<String,Int>{
         var text=raw.replace('（','(').replace('）',')').replace("第","")
         text=Regex("\\([^)]*节[^)]*\\)").replace(text," ")
-        val parity=when{
-            text.contains("单周")||text.contains("(单)")->1
-            text.contains("双周")||text.contains("(双)")->2
-            else->0
+        // 每一段（逗号分隔）单独记录自己的单双周，避免整门课共用一个 parity
+        val segments=text.split(Regex("[,，、;；]+")).mapNotNull{seg->
+            val s=seg.trim()
+            if(s.isEmpty())return@mapNotNull null
+            val parity=when{ s.contains("单")->1; s.contains("双")->2; else->0 }
+            val ranges=Regex("(\\d+)(?:\\s*[-~—至到]\\s*(\\d+))?").findAll(s).mapNotNull{m->
+                val a=m.groupValues[1].toIntOrNull()?:return@mapNotNull null
+                if(a !in 1..53)return@mapNotNull null
+                val end=m.groupValues[2].toIntOrNull()?:a
+                val b=if(end<a)a else end.coerceAtMost(53)
+                a to b
+            }.distinct().toList()
+            if(ranges.isEmpty())null else (ranges to parity)
         }
-        val cleaned=text.replace("单周","").replace("双周","").replace("(单)","").replace("(双)","")
-        val tokens=Regex("(\\d+)(?:\\s*[-~—至到]\\s*(\\d+))?").findAll(cleaned).mapNotNull{m->
-            val a=m.groupValues[1].toIntOrNull()?:return@mapNotNull null
-            if(a !in 1..53)return@mapNotNull null
-            val end=m.groupValues[2].toIntOrNull()
-            if(end==null||end==a)"$a" else "$a-${end.coerceIn(a,53)}"
-        }.distinct().toList()
-        return (if(tokens.isEmpty())defaultWeeks else tokens.joinToString(",")) to parity
+        if(segments.isEmpty())return defaultWeeks to 0
+        val parities=segments.map{it.second}.distinct()
+        // 所有分段都是同一种单/双周时保留紧凑写法，如 1-16周(双) → weeks=1-16, parity=2
+        if(parities.size==1&&parities[0]!=0){
+            val p=parities[0]
+            val tokens=segments.flatMap{it.first}.map{(a,b)->if(a==b)"$a" else "$a-$b"}.distinct()
+            return tokens.joinToString(",") to p
+        }
+        // 混用写法：带单/双周的分段展开为具体周次，普通分段保留区间
+        val tokens=mutableListOf<String>()
+        for((ranges,p) in segments){
+            for((a,b) in ranges){
+                if(p==0){
+                    tokens+=if(a==b)"$a" else "$a-$b"
+                }else{
+                    for(w in a..b) if(w%2==p%2) tokens+="$w"
+                }
+            }
+        }
+        val distinct=tokens.distinct()
+        return (if(distinct.isEmpty())defaultWeeks else distinct.joinToString(",")) to 0
     }
 }

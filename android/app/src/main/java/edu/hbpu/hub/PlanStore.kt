@@ -12,7 +12,9 @@ object PlanStore {
     private val json=Json { ignoreUnknownKeys=true; encodeDefaults=true }
     fun load(c:Context):Plan {
         val sp=c.getSharedPreferences("plan",0)
-        val p=runCatching { json.decodeFromString<Plan>(sp.getString("data","")!!) }.getOrElse { Plan() }.let{ p -> if(p.terms.any{it.count!=25}) p.copy(terms=p.terms.map{it.copy(count=25)}) else p }
+        val p=runCatching { json.decodeFromString<Plan>(sp.getString("data","")!!) }.getOrElse { Plan() }
+            .let{ p -> if(p.terms.any{it.count!=25}) p.copy(terms=p.terms.map{it.copy(count=25)}) else p }
+            .let{ p -> if(p.endMinutes !in setOf(0,5,10,15,20,30)) p.copy(endMinutes=0) else p }
         if(!sp.getBoolean("defaults_v2",false)){
             val np=p.copy(enabled=true,start=true,minutes=10,end=true,endMinutes=0,summary=true,summaryTime="21:00",sound=0,full=false,showOtherWeeks=false,theme=0)
             sp.edit().putString("data",json.encodeToString(np)).putBoolean("defaults_v2",true).apply()

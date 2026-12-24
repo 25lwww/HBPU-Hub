@@ -255,52 +255,60 @@ private const val GRID_JS = """
     Array.prototype.forEach.call(cells,function(td){
       var id=(td.id||'').trim();
       var m=id.match(/^(\d+)-(\d+)\b/);
-      var day=m?parseInt(m[1],10):0;
-      var start=m?parseInt(m[2],10):0;
+      if(!m)return;
+      var day=parseInt(m[1],10);
+      var start=parseInt(m[2],10);
+      if(!day||!start)return;
       var rs=td.rowSpan||1;
       Array.prototype.forEach.call(td.querySelectorAll('.timetable_con'),function(con){
         var tEl=con.querySelector('.title');
         var title=clean(tEl?tEl.textContent:'');
         if(!title)return;
         var d=periodsOf(con);
+        var all=clean(con.textContent);
+        function field(label){
+          var re=new RegExp(label+'\\s*[:：]\\s*(.*?)(?=\\s*(?:上课地点|教师|教学班|教学班组成|考核方式|选课备注|课程学时组成|周学时|总学时|学分)\\s*[:：]|$)');
+          var m=all.match(re);
+          return m?m[1].trim():'';
+        }
         var pm=d.periodsText.match(/(\d+)\s*[-~—至到]\s*(\d+)\s*节/);
         var p1=pm?parseInt(pm[1],10):start;
         var p2=pm?parseInt(pm[2],10):(start+rs-1);
-        if(!p1){p1=1;p2=Math.max(1,p2||1);}
         var weeksText=d.periodsText.replace(/\([^)]*节[^)]*\)/g,' ').replace(/（[^）]*节[^）]*）/g,' ').trim();
-        out.push(emit(day||1,p1,p2,title,weeksText,d.room,d.teacher));
+        if(!weeksText)weeksText=field('周数');
+        var room=d.room||field('上课地点');
+        var teacher=d.teacher||field('教师');
+        out.push(emit(day,p1,p2,title,weeksText,room,teacher));
       });
     });
   }
-  if(out.length===0){
-    var list=document.getElementById('kblist_table');
-    if(list){
-      Array.prototype.forEach.call(list.querySelectorAll('tbody[id^="xq_"]'),function(tb){
-        var day=parseInt((tb.id||'').replace('xq_',''),10)||0;
-        Array.prototype.forEach.call(tb.querySelectorAll('tr'),function(tr){
-          var fest=tr.querySelector('span.festival');
-          var con=tr.querySelector('.timetable_con');
-          if(!fest||!con)return;
-          var tEl=con.querySelector('.title');
-          var title=clean(tEl?tEl.textContent:'');
-          if(!title)return;
-          var ft=clean(fest.textContent);
-          var fm=ft.match(/(\d+)\s*[-~—至到]\s*(\d+)/);
-          var p1=fm?parseInt(fm[1],10):(parseInt(ft.replace(/\D/g,''),10)||1);
-          var p2=fm?parseInt(fm[2],10):p1;
-          var weeksText='',room='',teacher='';
-          var fonts=con.querySelectorAll('p font');
-          if(!fonts.length)fonts=con.querySelectorAll('font');
-          Array.prototype.forEach.call(fonts,function(f){
-            var t=clean(f.textContent);
-            var wm=t.match(/周数\s*[:：]\s*(.*)/);if(wm)weeksText=wm[1];
-            var rm=t.match(/上课地点\s*[:：]\s*(.*)/);if(rm)room=rm[1];
-            var tm=t.match(/教师\s*[:：]\s*(.*)/);if(tm)teacher=tm[1];
-          });
-          out.push(emit(day,p1,p2,title,weeksText,room,teacher));
-        });
+  var list=document.getElementById('kblist_table');
+  if(list){
+    Array.prototype.forEach.call(list.querySelectorAll('tbody[id^="xq_"]'),function(tb){
+      var day=parseInt((tb.id||'').replace('xq_',''),10)||0;
+      if(!day)return;
+      var curFest='';
+      Array.prototype.forEach.call(tb.querySelectorAll('tr'),function(tr){
+        var fest=tr.querySelector('span.festival');
+        if(fest)curFest=clean(fest.textContent);
+        var con=tr.querySelector('.timetable_con');
+        if(!con||!curFest)return;
+        var tEl=con.querySelector('.title');
+        var title=clean(tEl?tEl.textContent:'');
+        if(!title)return;
+        var ft=curFest;
+        var fm=ft.match(/(\d+)\s*[-~—至到]\s*(\d+)/);
+        var p1=fm?parseInt(fm[1],10):(parseInt(ft.replace(/\D/g,''),10)||1);
+        var p2=fm?parseInt(fm[2],10):p1;
+        var all=clean(con.textContent);
+        function field(label){
+          var re=new RegExp(label+'\\s*[:：]\\s*(.*?)(?=\\s*(?:上课地点|教师|教学班|教学班组成|考核方式|选课备注|课程学时组成|周学时|总学时|学分)\\s*[:：]|$)');
+          var m=all.match(re);
+          return m?m[1].trim():'';
+        }
+        out.push(emit(day,p1,p2,title,field('周数'),field('上课地点'),field('教师')));
       });
-    }
+    });
   }
   return out.join('\u001E');
 })()
