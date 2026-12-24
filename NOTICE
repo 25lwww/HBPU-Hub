@@ -6,6 +6,12 @@ Copyright 2026 湖理校园通项目贡献者
 本项目同样以 Apache License 2.0 分发，见 LICENSE。
 
 参考项目（当前只作功能/设计参考，未复制源码或资源）：
+- GKD — https://github.com/gkd-kit/gkd （后台保活思路参考）
+- ZZUPocket — https://github.com/3beuml/ZZUPocket （学习通通知/签到参考）
+- PalmZZU — https://github.com/Hutong1337/PalmZZU （学习通/快递适配参考）
+- Schedule — https://gitcode.com/2401_87059416/Schedule （课程提醒参考）
+- shangkeschedule — https://github.com/qiqqqqq517/shangkeschedule （课程提醒参考）
+- 轻屿课表 — https://github.com/Mutx163/mikcb （课程提醒参考）
 - CampusHub-User — https://github.com/qianyumeng0228/CampusHub-User
 - WUTer-pocket — https://github.com/adrian147258/WUTer-pocket
 - Android Design System Skills — https://github.com/Yang-Ya-Chao/android-design-system-skills

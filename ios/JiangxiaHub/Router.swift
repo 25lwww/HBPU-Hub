@@ -110,9 +110,6 @@ final class HubRouter: ObservableObject {
         case "学校官网": sheet = .jwxtTool("学校官网")
         case "乐校通": showToast(LifeLinks.jumpLexiaotong())
         case "乐校通设置": sheet = .lexSettings
-        case "宿舍购电":
-            let ok = LifeLinks.openWechatApp()
-            showToast(ok ? "购电入口：公众号->湖北理工学院->服务->智慧服务大厅->宿舍购电" : "未检测到微信，请先安装微信")
         case "故障报修":
             let ok = LifeLinks.openWechatApp()
             showToast(ok ? "报修入口：公众号->湖北理工学院->服务->智慧服务大厅->在线报修" : "未检测到微信，请先安装微信")

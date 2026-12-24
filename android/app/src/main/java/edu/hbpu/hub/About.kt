@@ -54,7 +54,34 @@ object AppMeta {
                     else if(!LifeLinks.openUri(activity,AppMeta.GITHUB_REPO))Toast.makeText(activity,"无法打开 GitHub 仓库",Toast.LENGTH_SHORT).show()
                 }){Text("GitHub仓库")}
             }
-            listOf("CampusHub-User" to "https://github.com/qianyumeng0228/CampusHub-User","WUTer-pocket" to "https://github.com/adrian147258/WUTer-pocket","Android Design System Skills" to "https://github.com/Yang-Ya-Chao/android-design-system-skills","FolkPatch" to "https://github.com/LyraVoid/FolkPatch","QuickJump" to "https://github.com/chuhe0719/QuickJump","LinYu" to "https://github.com/yehu-imei/linyu","GKD" to "https://github.com/gkd-kit/gkd","ZZUPocket" to "https://github.com/3beuml/ZZUPocket","PalmZZU" to "https://github.com/Hutong1337/PalmZZU","Schedule" to "https://gitcode.com/2401_87059416/Schedule","shangkeschedule" to "https://github.com/qiqqqqq517/shangkeschedule","轻屿课表" to "https://github.com/Mutx163/mikcb").forEach{(label,url)->
+            listOf(
+                "CampusHub-User" to "https://github.com/qianyumeng0228/CampusHub-User",
+                "WUTer-pocket" to "https://github.com/adrian147258/WUTer-pocket",
+                "Android Design System Skills" to "https://github.com/Yang-Ya-Chao/android-design-system-skills",
+                "FolkPatch" to "https://github.com/LyraVoid/FolkPatch",
+                "QuickJump" to "https://github.com/chuhe0719/QuickJump",
+                "LinYu" to "https://github.com/yehu-imei/linyu",
+                "GKD" to "https://github.com/gkd-kit/gkd",
+                "ZZUPocket" to "https://github.com/3beuml/ZZUPocket",
+                "PalmZZU" to "https://github.com/Hutong1337/PalmZZU",
+                "Schedule" to "https://gitcode.com/2401_87059416/Schedule",
+                "shangkeschedule" to "https://github.com/qiqqqqq517/shangkeschedule",
+                "轻屿课表" to "https://github.com/Mutx163/mikcb",
+                "PTU Campus" to "https://github.com/jbin5012-commits/PTU-campus",
+                "Mashiro2000/volunteer" to "https://github.com/Mashiro2000/volunteer",
+                "ZYH-Lite" to "https://github.com/m3144732936-droid/ZYH-Lite",
+                "kkkzbh/bot" to "https://github.com/kkkzbh/bot",
+                "ydsj-auto" to "https://github.com/blackpineapple114514/ydsj-auto",
+                "Zhuchen00123/sportworld" to "https://github.com/Zhuchen00123/android_wh_sportworld_analyse",
+                "BillHughChen03/Electricity_HBPU" to "https://github.com/BillHughChen03/Electricity_HBPU",
+                "hfut-elec-monitor" to "https://github.com/homebrew-fat-ice/hfut-elec-monitor",
+                "astrbot_plugin_nuist_power" to "https://github.com/wild0408/astrbot_plugin_nuist_power",
+                "Cleanwash" to "https://github.com/MRhuang-zy/Cleanwash",
+                "YYYYYuanZi/HBLGLIB" to "https://github.com/YYYYYuanZi/HBLGLIB",
+                "ZFCheckScores" to "https://github.com/BillHughChen03/ZFCheckScores",
+                "GPA_HBPU" to "https://github.com/BillHughChen03/GPA_HBPU",
+                "openschoolcn/zfn_api" to "https://github.com/openschoolcn/zfn_api"
+            ).forEach{(label,url)->
                 TextButton(onClick={LifeLinks.openUri(activity,url)}){Text(label,fontSize=12.sp)}
             }
         }

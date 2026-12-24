@@ -189,7 +189,6 @@ class MainActivity:ComponentActivity(){
    "教务系统"->{activity.startActivity(android.content.Intent(activity,JwxtSystemActivity::class.java))}
    "生活","我的","课表"->{if(name=="课表"){date=LocalDate.now();runCatching{resetWidgetsToToday(activity)}};section=name}
    "网上办事大厅"->openJwxtTool(activity,name)
-   "宿舍购电"->{val ok=LifeLinks.openWechat(activity);Toast.makeText(activity,if(ok)"购电入口：公众号->湖北理工学院->服务->智慧服务大厅->宿舍购电" else "未检测到微信，请先安装微信",Toast.LENGTH_LONG).show()}
    "乐校通"->LifeLinks.jumpLexiaotong(activity)
    "乐校通设置"->showLexSettings=true
    "学校官网"->openJwxtTool(activity,"学校官网")
@@ -605,7 +604,7 @@ class MainActivity:ComponentActivity(){
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun ShortcutEditor(current:List<String>,close:()->Unit,save:(List<String>)->Unit){
- val allChoices=listOf("趣智校园","志愿汇","运动世界","慧新易校","胖乖生活","图书馆预约","教务系统","快递取件","宿舍购电","网上办事大厅","必备指南","学校官网")
+ val allChoices=listOf("趣智校园","胖乖生活","快递取件","慧新易校","运动世界","志愿汇","图书馆预约","必备指南","教务系统","网上办事大厅","学校官网")
  var selected by remember{mutableStateOf(current.toSet())}
  var items by remember{mutableStateOf((current.filter{it in allChoices}+allChoices.filter{it !in current}).distinct())}
  var dragging by remember{mutableStateOf<String?>(null)}
@@ -660,16 +659,15 @@ class MainActivity:ComponentActivity(){
   Spacer(Modifier.height(18.dp));Text("校园生活",fontSize=24.sp,fontWeight=FontWeight.Bold,color=fg);Spacer(Modifier.height(14.dp))
   val items=listOf(
    "趣智校园" to "宿舍洗澡/智慧饮水",
-   "志愿汇" to "活动 · 签到 · 工时",
-   "运动世界" to "真实跑步 · 官方直传",
-   "慧新易校" to "电费查询 · 余额提醒",
    "胖乖生活" to "洗衣洗鞋 · 设备查询",
-   "图书馆预约" to "选座 · 签到 · 预约",
-   "教务系统" to "成绩 · 课表 · GPA",
    "快递取件" to "取件 / 身份码",
-   "宿舍购电" to "智慧后勤服务大厅",
-   "网上办事大厅" to "选课 · 成绩 · 考试",
+   "慧新易校" to "电费查询 · 余额提醒",
+   "运动世界" to "真实跑步 · 官方直传",
+   "志愿汇" to "活动 · 签到 · 工时",
+   "图书馆预约" to "选座 · 签到 · 预约",
    "必备指南" to "地图 / 校历",
+   "教务系统" to "成绩 · 课表 · GPA",
+   "网上办事大厅" to "选课 · 成绩 · 考试",
    "学校官网" to "湖北理工学院"
   )
   items.chunked(2).forEach{row->
@@ -879,7 +877,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun SettingSwitch(label:String,checked:Boolean,fg:Color,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f),fontSize=13.sp,color=fg);Switch(checked,onChange)}}
 
 internal fun serviceIcon(service:String)=when(service){
- "趣智校园"->"life_qz";"志愿汇"->"life_second";"运动世界"->"life_sport";"慧新易校"->"life_power";"胖乖生活"->"life_pg";"图书馆预约"->"book";"快递取件","快递取件码"->"life_express";"乐校通"->"life_lxt";"图书馆"->"book";"宿舍购电"->"life_power";"故障报修"->"life_repair";"宿舍电费"->"life_power";"校园网"->"wifi";"校园卡"->"card";"教务系统"->"life_jwxt";"网上办事大厅"->"life_hall";"学校官网"->"life_web";"第二课堂"->"life_second";"学生缴费"->"life_pay";"必备指南"->"life_guide";"成绩查询"->"chart";"考试安排"->"exam";"空教室"->"room";else->"tools"
+ "趣智校园"->"life_qz";"志愿汇"->"life_second";"运动世界"->"life_sport";"慧新易校"->"life_power";"胖乖生活"->"life_pg";"图书馆预约"->"book";"快递取件","快递取件码"->"life_express";"乐校通"->"life_lxt";"图书馆"->"book";"故障报修"->"life_repair";"宿舍电费"->"life_power";"校园网"->"wifi";"校园卡"->"card";"教务系统"->"life_jwxt";"网上办事大厅"->"life_hall";"学校官网"->"life_web";"第二课堂"->"life_second";"学生缴费"->"life_pay";"必备指南"->"life_guide";"成绩查询"->"chart";"考试安排"->"exam";"空教室"->"room";else->"tools"
 }
 
 @Composable internal fun HubIcon(name:String,modifier:Modifier,color:Color){

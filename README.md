@@ -42,8 +42,8 @@
   - 12：19:25-20:10
   - 13：20:20-21:05
 - 开学日期提示：**一般为 2 月 22 日或 8 月 31 日**，具体以学校校历为准；
-- 生活页保留：趣智校园、志愿汇、运动世界、慧新易校、胖乖生活、图书馆预约、教务系统、快递取件、宿舍购电、网上办事大厅、必备指南、学校官网；
-  已移除：乐校通、第二课堂、故障报修、学生缴费（首页常用服务可选项同步移除）；
+- 生活页顺序：趣智校园、胖乖生活、快递取件、慧新易校、运动世界、志愿汇、图书馆预约、必备指南、教务系统、网上办事大厅、学校官网；
+  已移除：宿舍购电、乐校通、第二课堂、故障报修、学生缴费（首页常用服务可选项同步移除）；
 - 必备指南仅保留 **校历** 与 **地图**，均使用湖北理工学院新图；
 - 教务导入 / 统一身份认证 / 网上办事大厅地址改为
   `https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas`；
@@ -109,7 +109,7 @@
 - 提示：设备绑定与官方 App 在线可能顶号；登录前请确认官方 App 已退出。账号密码不落盘。
 
 ### 🏫 校园生活
-- 生活页两列卡片：趣智校园（宿舍洗澡/智慧饮水）、志愿汇、运动世界、慧新易校、胖乖生活、图书馆预约、教务系统、快递取件、宿舍购电、网上办事大厅、必备指南、学校官网；
+- 生活页两列卡片（从左到右、从上到下）：趣智校园（宿舍洗澡/智慧饮水）、胖乖生活（洗衣洗鞋/设备查询）、快递取件、慧新易校、运动世界、志愿汇、图书馆预约、必备指南、教务系统、网上办事大厅、学校官网；
 - **快递取件**：顶部菜鸟/淘宝/拼多多/抖音快捷入口；支持淘宝·菜鸟 / 拼多多 / 顺丰短信登录同步取件码、单号物流查询、平台安全验证、菜鸟身份码弹窗、短信取件码识别；数据全部本地 AES-GCM 加密、无后端上传；
 - **必备指南**：校历、地图，支持双指缩放 1x–5x 与双击缩放。
 
@@ -159,6 +159,11 @@
 - Android 桌面小组件「当天课程表」4×2，可在「我的 → 偏好设置 → 添加桌面小组件」一键唤起系统添加界面。
 
 ## 最近更新
+
+### v0.14.1（生活页与致谢）
+- 生活页移除「宿舍购电」；按指定顺序重排：趣智校园、胖乖生活、快递取件、慧新易校、运动世界、志愿汇、图书馆预约、必备指南、教务系统、网上办事大厅、学校官网。
+- 开源致谢补充所有已参考项目：PTU Campus、Cleanwash、HBLGLIB、ZFCheckScores、GPA_HBPU、zfn_api、ydsj-auto、astrbot_plugin_nuist_power 等。
+- 版本号 Android 0.14.1（106）/ iOS 0.14.1（76）。
 
 ### v0.14.0（教务系统 + GPA）
 - 新增生活页「教务系统」直接查询入口：正方教务 RSA 密码登录、成绩、课表、考试与验证码处理，cookie 加密保存。
@@ -366,7 +371,16 @@ A：可以。新版导出的 `jxhub-backup` 加密 JSON 在 Android / iOS 均可
 - [GKD](https://github.com/gkd-kit/gkd)（后台常驻保活思路参考）
 - [ZZUPocket](https://github.com/3beuml/ZZUPocket)、[PalmZZU](https://github.com/Hutong1337/PalmZZU)（学习通通知/签到、快递取件适配器参考）
 - [Schedule](https://gitcode.com/2401_87059416/Schedule)、[shangkeschedule](https://github.com/qiqqqqq517/shangkeschedule)、[轻屿课表](https://github.com/Mutx163/mikcb)（课程提醒与保活实现参考）
-- [FolkPatch](https://github.com/LyraVoid/FolkPatch)、[Android Design System Skills](https://github.com/Yang-Ya-Chao/android-design-system-skills)（UI设计参考）
+- [FolkPatch](https://github.com/LyraVoid/FolkPatch)、[Android Design System Skills](https://github.com/Yang-Ya-Chao/android-design-system-skills)（UI 设计参考）
+- [PTU Campus](https://github.com/jbin5012-commits/PTU-campus)（志愿汇登录/工时、胖乖生活签名/登录/滑块验证参考）
+- [Mashiro2000/volunteer](https://github.com/Mashiro2000/volunteer)（志愿汇旧接口参考）
+- [ZYH-Lite](https://github.com/m3144732936-droid/ZYH-Lite)、[kkkzbh/bot](https://github.com/kkkzbh/bot)（志愿汇功能与公开接口参考）
+- [ydsj-auto](https://github.com/blackpineapple114514/ydsj-auto)、[Zhuchen00123/android_wh_sportworld_analyse](https://github.com/Zhuchen00123/android_wh_sportworld_analyse)（运动世界协议与客户端分析参考）
+- [BillHughChen03/Electricity_HBPU](https://github.com/BillHughChen03/Electricity_HBPU)、[hfut-elec-monitor](https://github.com/homebrew-fat-ice/hfut-elec-monitor)、[astrbot_plugin_nuist_power](https://github.com/wild0408/astrbot_plugin_nuist_power)（慧新易校电费与级联选房参考）
+- [Cleanwash](https://github.com/MRhuang-zy/Cleanwash)（胖乖生活设备二维码与支付宝小程序入口参考）
+- [YYYYYuanZi/HBLGLIB](https://github.com/YYYYYuanZi/HBLGLIB)（湖北理工图书馆预约接口参考）
+- [BillHughChen03/ZFCheckScores](https://github.com/BillHughChen03/ZFCheckScores)、[openschoolcn/zfn_api](https://github.com/openschoolcn/zfn_api)（正方教务接口参考）
+- [BillHughChen03/GPA_HBPU](https://github.com/BillHughChen03/GPA_HBPU)（湖北理工 GPA 计算规则参考）
 
 ## 许可
 

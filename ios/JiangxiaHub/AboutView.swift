@@ -26,7 +26,21 @@ struct AboutView: View {
         ("PalmZZU", "https://github.com/Hutong1337/PalmZZU"),
         ("Schedule", "https://gitcode.com/2401_87059416/Schedule"),
         ("shangkeschedule", "https://github.com/qiqqqqq517/shangkeschedule"),
-        ("轻屿课表", "https://github.com/Mutx163/mikcb")
+        ("轻屿课表", "https://github.com/Mutx163/mikcb"),
+        ("PTU Campus", "https://github.com/jbin5012-commits/PTU-campus"),
+        ("Mashiro2000/volunteer", "https://github.com/Mashiro2000/volunteer"),
+        ("ZYH-Lite", "https://github.com/m3144732936-droid/ZYH-Lite"),
+        ("kkkzbh/bot", "https://github.com/kkkzbh/bot"),
+        ("ydsj-auto", "https://github.com/blackpineapple114514/ydsj-auto"),
+        ("Zhuchen00123/sportworld", "https://github.com/Zhuchen00123/android_wh_sportworld_analyse"),
+        ("BillHughChen03/Electricity_HBPU", "https://github.com/BillHughChen03/Electricity_HBPU"),
+        ("hfut-elec-monitor", "https://github.com/homebrew-fat-ice/hfut-elec-monitor"),
+        ("astrbot_plugin_nuist_power", "https://github.com/wild0408/astrbot_plugin_nuist_power"),
+        ("Cleanwash", "https://github.com/MRhuang-zy/Cleanwash"),
+        ("YYYYYuanZi/HBLGLIB", "https://github.com/YYYYYuanZi/HBLGLIB"),
+        ("ZFCheckScores", "https://github.com/BillHughChen03/ZFCheckScores"),
+        ("GPA_HBPU", "https://github.com/BillHughChen03/GPA_HBPU"),
+        ("openschoolcn/zfn_api", "https://github.com/openschoolcn/zfn_api")
     ]
 
     private func checkUpdate() {
