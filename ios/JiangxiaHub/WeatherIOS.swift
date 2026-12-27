@@ -24,7 +24,7 @@ final class WeatherIOSStore: ObservableObject {
         if loading { return }
         if !force, info != nil { return }
         loading = true
-        let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=26.150&longitude=119.133&current=temperature_2m,weather_code&timezone=Asia%2FShanghai")!
+        let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=30.215&longitude=115.028&current=temperature_2m,weather_code&timezone=Asia%2FShanghai")!
         URLSession.shared.dataTask(with: url) { data, _, _ in
             var fetched: WeatherInfoIOS?
             if let data = data,

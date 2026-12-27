@@ -1,10 +1,10 @@
 import SwiftUI
 import WebKit
 
-let jwxtLoginURL = URL(string: "https://authserver.fjjxu.edu.cn/authserver/login?service=https://jwxt.fjjxu.edu.cn/sso/jznewsixlogin")!
-let jwxtMenuURL = URL(string: "https://jwxt.fjjxu.edu.cn/jwglxt/xtgl/index_initMenu.html?jsdm=xs&_t=1797461970931&echarts=1#")!
-let ehallURL = URL(string: "https://ehall.fjjxu.edu.cn/new/index.html")!
-let schoolURL = URL(string: "https://www.fjjxu.edu.cn")!
+let jwxtLoginURL = URL(string: "https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas")!
+let jwxtMenuURL = URL(string: "https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas")!
+let ehallURL = URL(string: "https://ehall.hbpu.edu.cn/new/index.html")!
+let schoolURL = URL(string: "https://www.hbpu.edu.cn")!
 
 func jwxtToolURL(_ name: String) -> URL {
     switch name {
@@ -45,7 +45,7 @@ final class WebHolder: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                  completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let host = challenge.protectionSpace.host.lowercased()
         if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-           host.hasSuffix("fjjxu.edu.cn"), let trust = challenge.protectionSpace.serverTrust {
+           host.hasSuffix("hbpu.edu.cn"), let trust = challenge.protectionSpace.serverTrust {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
             completionHandler(.performDefaultHandling, nil)
@@ -265,8 +265,8 @@ struct JwxtLoginView: View {
         .background(palette.bg.ignoresSafeArea())
         .onAppear {
             holder.titleResolver = { url in
-                if url.contains("authserver") { return "统一身份认证" }
-                if url.contains("jwxt") { return "教务系统" }
+                if url.contains("authserver") || url.contains("cas.hbpu.edu.cn") { return "统一身份认证" }
+                if url.contains("jwxt") || url.contains("jwglnew.hbpu.edu.cn") { return "教务系统" }
                 return "教务页面"
             }
             holder.onFinished = { handleFinished() }
@@ -317,13 +317,13 @@ struct JwxtLoginView: View {
             wv.load(URLRequest(url: jwxtLoginURL))
             return
         }
-        if url.contains("jwxt.fjjxu.edu.cn/jwglxt/") && !url.contains("login_slogin") {
+        if url.contains("jwglnew.hbpu.edu.cn/") && !url.contains("login_slogin") {
             autoArmed = false
             autoTried = false
             JwxtSessionIOS.captureAndSave()
             return
         }
-        if url.contains("authserver.fjjxu.edu.cn"), autoArmed {
+        if url.contains("cas.hbpu.edu.cn"), autoArmed {
             if autoTried {
                 autoArmed = false
                 status = "自动登录未成功（可能需要验证码），请手动登录"
@@ -358,7 +358,7 @@ struct JwxtLoginView: View {
                     } else {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                             let u = holder.webView?.url?.absoluteString ?? ""
-                            if autoArmed && u.contains("authserver.fjjxu.edu.cn") {
+                            if autoArmed && u.contains("cas.hbpu.edu.cn") {
                                 autoArmed = false
                                 status = "自动登录未成功（可能需要验证码），请手动登录"
                             }
@@ -574,7 +574,7 @@ struct JwxtToolView: View {
                 }
             }
 
-            Text(title == "学校官网" ? "福建江夏学院官网 · 内置浏览器" : "共享教务登录态 · 右下角钥匙快速填充账密，长按修改")
+            Text(title == "学校官网" ? "湖北理工学院官网 · 内置浏览器" : "共享教务登录态 · 右下角钥匙快速填充账密，长按修改")
                 .font(.system(size: 11))
                 .foregroundColor(palette.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -584,7 +584,7 @@ struct JwxtToolView: View {
         .background(palette.bg.ignoresSafeArea())
         .onAppear {
             holder.titleResolver = { url in
-                if url.contains("authserver") { return "统一身份认证" }
+                if url.contains("authserver") || url.contains("cas.hbpu.edu.cn") { return "统一身份认证" }
                 return title
             }
             holder.onFinished = { toolFinished() }
@@ -609,14 +609,14 @@ struct JwxtToolView: View {
             wv.load(URLRequest(url: jwxtLoginURL))
             return
         }
-        if url.contains("jwxt.fjjxu.edu.cn/jwglxt/") && !url.contains("login_slogin") {
+        if url.contains("jwglnew.hbpu.edu.cn/") && !url.contains("login_slogin") {
             autoArmed = false
             autoTried = false
             JwxtSessionIOS.captureAndSave()
             message = "教务登录状态有效"
             return
         }
-        if url.contains("authserver.fjjxu.edu.cn"), autoArmed {
+        if url.contains("cas.hbpu.edu.cn"), autoArmed {
             if autoTried {
                 autoArmed = false
                 message = "自动登录未成功（可能需要验证码），请手动登录"
@@ -651,7 +651,7 @@ struct JwxtToolView: View {
                     } else {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
                             let u = holder.webView?.url?.absoluteString ?? ""
-                            if autoArmed && u.contains("authserver.fjjxu.edu.cn") {
+                            if autoArmed && u.contains("cas.hbpu.edu.cn") {
                                 autoArmed = false
                                 message = "自动登录未成功（可能需要验证码），请手动登录"
                             }

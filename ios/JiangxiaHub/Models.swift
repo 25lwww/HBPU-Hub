@@ -5,9 +5,7 @@ import Foundation
 enum HubTimes {
     static let all: [String] = [
         "08:00-08:45", "08:55-09:40", "10:10-10:55", "11:05-11:50",
-        "12:00-12:45", "12:55-13:40", "14:30-15:15", "15:25-16:10",
-        "16:40-17:25", "17:35-18:20", "18:30-19:15", "19:25-20:10",
-        "20:20-21:05"
+        "14:30-15:15", "15:25-16:10", "16:40-17:25", "17:35-18:20"
     ]
     static let weekNames = ["一", "二", "三", "四", "五", "六", "日"]
     static let colorNames = ["薰衣草", "雾蓝", "暖黄", "薄荷", "莓粉", "杏橙", "湖青", "雾灰", "可可棕", "青柠", "珊瑚粉", "樱花粉", "榛果棕"]
@@ -207,7 +205,7 @@ struct Lesson: Codable, Equatable, Hashable, Identifiable {
 
     /// 与 Android Editor 的校验保持一致
     static func valid(weeks: String, date: String, first: Int, last: Int) -> Bool {
-        guard first <= last, first >= 1, last <= 13 else { return false }
+        guard first <= last, first >= 1, last <= 8 else { return false }
         let weeksOK = weeks.components(separatedBy: ",").allSatisfy { token in
             let t = token.trimmingCharacters(in: .whitespaces)
             let parts = t.components(separatedBy: "-")
@@ -313,8 +311,8 @@ struct Plan: Codable, Equatable {
     init(terms: [Term] = [Term()], activeTerm: String = "", enabled: Bool = true, strong: Bool = false,
          start: Bool = true, end: Bool = true, minutes: Int = 10, endMinutes: Int = 0, sound: Int = 0, weekend: Bool = true,
          theme: Int = 0, haptic: Bool = false, full: Bool = false, showOtherWeeks: Bool = false,
-         commonServices: [String] = ["趣智校园", "快递取件", "乐校通", "宿舍电量查询"],
-         homeGuides: [String] = ["map_1"], summary: Bool = true, summaryTime: String = "21:00") {
+         commonServices: [String] = ["趣智校园", "快递取件", "宿舍电量查询"],
+         homeGuides: [String] = ["map"], summary: Bool = true, summaryTime: String = "21:00") {
         self.terms = terms
         self.activeTerm = activeTerm
         self.enabled = enabled
@@ -363,8 +361,8 @@ struct Plan: Codable, Equatable {
         haptic = try c.decodeIfPresent(Bool.self, forKey: .haptic) ?? false
         full = try c.decodeIfPresent(Bool.self, forKey: .full) ?? false
         showOtherWeeks = try c.decodeIfPresent(Bool.self, forKey: .showOtherWeeks) ?? false
-        commonServices = try c.decodeIfPresent([String].self, forKey: .commonServices) ?? ["趣智校园", "快递取件", "乐校通", "宿舍电量查询"]
-        homeGuides = try c.decodeIfPresent([String].self, forKey: .homeGuides) ?? ["map_1"]
+        commonServices = try c.decodeIfPresent([String].self, forKey: .commonServices) ?? ["趣智校园", "快递取件", "宿舍电量查询"]
+        homeGuides = try c.decodeIfPresent([String].self, forKey: .homeGuides) ?? ["map"]
         summary = try c.decodeIfPresent(Bool.self, forKey: .summary) ?? true
         summaryTime = try c.decodeIfPresent(String.self, forKey: .summaryTime) ?? "21:00"
     }

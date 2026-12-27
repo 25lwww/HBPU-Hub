@@ -37,7 +37,7 @@ import java.time.YearMonth
             Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surface,tonalElevation=8.dp,modifier=Modifier.fillMaxWidth()){
                 Column(Modifier.padding(18.dp)){
                     Text("设定开学日期",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
-                    Text("一般为2月22日或9月2日，具体以学校校历为准",fontSize=12.sp,color=Color.Gray)
+                    Text("一般为2月22日或8月31日，具体以学校校历为准",fontSize=12.sp,color=Color.Gray)
                     Text(weekText,fontSize=14.sp,fontWeight=FontWeight.Medium,modifier=Modifier.padding(vertical=8.dp))
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                         IconButton(onClick={month=month.minusMonths(1)}){Text("‹",fontSize=24.sp)}

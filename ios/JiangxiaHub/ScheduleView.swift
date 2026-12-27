@@ -260,7 +260,7 @@ struct ScheduleView: View {
     private func grid(term: Term, monday: Date, plan: Plan, palette: HubPalette) -> some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 0) {
-                ForEach(0..<13, id: \.self) { i in
+                ForEach(0..<8, id: \.self) { i in
                     VStack(spacing: 1) {
                         Text("\(i + 1)")
                             .font(.system(size: 13, weight: .semibold))
@@ -286,7 +286,7 @@ struct ScheduleView: View {
                     let blocks = buildBlocks(rawEntries)
                     ZStack(alignment: .topLeading) {
                         VStack(spacing: 0) {
-                            ForEach(0..<13, id: \.self) { _ in
+                            ForEach(0..<8, id: \.self) { _ in
                                 Rectangle().fill(palette.line).frame(height: 0.7)
                                 Spacer().frame(height: rowHeight - 0.7)
                             }
@@ -299,7 +299,7 @@ struct ScheduleView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: rowHeight * 13, alignment: .topLeading)
+                    .frame(height: rowHeight * 8, alignment: .topLeading)
                 }
             }
         }
@@ -601,8 +601,8 @@ struct RescheduleIOS: View {
                     DatePicker("具体日期", selection: $targetDate, displayedComponents: .date)
                 }
                 Section(header: Text("课程节次")) {
-                    Stepper("开始节次：第\(first)节", value: $first, in: 1...13)
-                    Stepper("结束节次：第\(last)节", value: $last, in: max(first, 1)...13)
+                    Stepper("开始节次：第\(first)节", value: $first, in: 1...8)
+                    Stepper("结束节次：第\(last)节", value: $last, in: max(first, 1)...8)
                 }
                 Section {
                     Text("调课后原周次会移除该课程，并新增目标日期/节次的一次性课程；可撤销。")

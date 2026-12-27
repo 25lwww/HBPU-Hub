@@ -34,15 +34,15 @@ import javax.crypto.spec.SecretKeySpec
  */
 object JwxtApi {
     private const val UA="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
-    private const val JWXT_ROOT="https://jwxt.fjjxu.edu.cn/jwglxt/"
-    private const val AUTH_ROOT="https://authserver.fjjxu.edu.cn/authserver/"
+    private const val JWXT_ROOT="https://jwglnew.hbpu.edu.cn/"
+    private const val AUTH_ROOT="https://cas.hbpu.edu.cn/lyuapServer/"
     private val trustAll=object:X509TrustManager{
         override fun checkClientTrusted(chain:Array<out X509Certificate>?,authType:String?){}
         override fun checkServerTrusted(chain:Array<out X509Certificate>?,authType:String?){}
         override fun getAcceptedIssuers():Array<X509Certificate> = emptyArray()
     }
     private val schoolSsl=SSLContext.getInstance("TLS").apply{init(null,arrayOf(trustAll),SecureRandom())}
-    const val AUTH_LOGIN_URL="https://authserver.fjjxu.edu.cn/authserver/login?service=https%3A%2F%2Fjwxt.fjjxu.edu.cn%2Fsso%2Fjznewsixlogin"
+    const val AUTH_LOGIN_URL="https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
 
     sealed class ApiResult<out T> {
         data class Ok<T>(val data:T):ApiResult<T>()
@@ -80,8 +80,8 @@ object JwxtApi {
         fun export():List<JwxtSession.SavedCookie> = cookies.mapNotNull{ c->
             val host=c.domain.removePrefix(".")
             val target=when{
-                host.endsWith("authserver.fjjxu.edu.cn")->"https://authserver.fjjxu.edu.cn/authserver/"
-                host.endsWith("jwxt.fjjxu.edu.cn")->"https://jwxt.fjjxu.edu.cn/jwglxt/"
+                host.endsWith("cas.hbpu.edu.cn")->"https://cas.hbpu.edu.cn/lyuapServer/"
+                host.endsWith("jwglnew.hbpu.edu.cn")->"https://jwglnew.hbpu.edu.cn/"
                 else->return@mapNotNull null
             }
             JwxtSession.SavedCookie(target,c.path,c.name,c.value)
@@ -112,12 +112,12 @@ object JwxtApi {
     private fun clean(s:String):String=s.replace(Regex("<[^>]+>"),"").replace("\u00a0"," ").replace(Regex("\\s+")," ").trim()
 
     private fun isLoginPage(finalUrl:String,body:String):Boolean=
-        finalUrl.contains("login_slogin",true)||finalUrl.contains("authserver.fjjxu.edu.cn",true)||
+        finalUrl.contains("login_slogin",true)||finalUrl.contains("cas.hbpu.edu.cn",true)||
             body.contains("id=\"yhm\"")||body.contains("id=\"casLoginForm\"")||body.contains("用户登录")
 
     private fun isJwxtHome(finalUrl:String):Boolean=
-        finalUrl.contains("jwxt.fjjxu.edu.cn",true)&&!finalUrl.contains("login_slogin",true)&&
-            !finalUrl.contains("authserver.fjjxu.edu.cn",true)
+        finalUrl.contains("jwglnew.hbpu.edu.cn",true)&&!finalUrl.contains("login_slogin",true)&&
+            !finalUrl.contains("cas.hbpu.edu.cn",true)
 
     private fun postJson(ctx:Context,url:String,form:Map<String,String>,parse:(JSONObject)->Any):ApiResult<Any>{
         val jar=jarFor(ctx);val client=client(jar)
@@ -171,11 +171,11 @@ object JwxtApi {
     private fun parsePeriods(jc:String):Pair<Int,Int>{
         val m=Regex("(\\d+)\\s*[-~—至到]\\s*(\\d+)").find(jc)
         if(m!=null){
-            val a=m.groupValues[1].toIntOrNull()?.coerceIn(1,13)?:1
+            val a=m.groupValues[1].toIntOrNull()?.coerceIn(1,8)?:1
             val b=(m.groupValues[2].toIntOrNull()?:a).coerceIn(a,13)
             return a to b
         }
-        val a=Regex("\\d+").find(jc)?.value?.toIntOrNull()?.coerceIn(1,13)?:1
+        val a=Regex("\\d+").find(jc)?.value?.toIntOrNull()?.coerceIn(1,8)?:1
         return a to a
     }
 

@@ -245,7 +245,7 @@ class MainActivity:HapticActivity(){
    "查看学分"->openCredit(activity)
    "教务系统"->openJwxt(activity)
    "宿舍电量查询"->openDormPower(activity)
-   "网上办事大厅"->{val ok=LifeLinks.openUri(activity,"https://ehall.fjjxu.edu.cn/new/index.html");if(!ok)Toast.makeText(activity,"无法打开系统浏览器",Toast.LENGTH_SHORT).show()}
+   "网上办事大厅"->{val ok=LifeLinks.openUri(activity,"https://ehall.hbpu.edu.cn/new/index.html");if(!ok)Toast.makeText(activity,"无法打开系统浏览器",Toast.LENGTH_SHORT).show()}
    "智子校园"->Toast.makeText(activity,LifeLinks.openInWechatWeb(activity,LifeLinks.ZHIZI),Toast.LENGTH_LONG).show()
    "成绩查询"->openJwxtData(activity,"grades")
    "考试安排"->openJwxtData(activity,"exams")
@@ -457,7 +457,7 @@ class MainActivity:HapticActivity(){
    if(!hasThisWeek&&term.lessons.isNotEmpty()){
     Text("当前周没有课程，点击左上角「第${week}周」设置开学日期；也可在「我的 → 偏好设置」开启显示非本周课程",fontSize=11.sp,color=secondary,modifier=Modifier.padding(horizontal=10.dp,vertical=2.dp))
    }
-   val periodHeights=List(13){64.dp}
+   val periodHeights=List(times.size){64.dp}
    val scheduleHeight=periodHeights.fold(0.dp){sum,h->sum+h}
    Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal=3.dp).verticalScroll(rememberScrollState())){
     Row(Modifier.fillMaxWidth().height(scheduleHeight)){
@@ -684,7 +684,7 @@ class MainActivity:HapticActivity(){
    today.forEach{l->val st=if(l.customStart.isNotBlank())l.customStart else times.getOrElse(l.first-1){""}.substringBefore("-");val en=if(l.customEnd.isNotBlank())l.customEnd else times.getOrElse(l.last-1){""}.substringAfter("-");Row(Modifier.fillMaxWidth().clickable{onLessonClick(date,l)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.width(88.dp)){Text("${l.first}-${l.last}",color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("$st-$en",color=secondary,fontSize=10.sp)};Column(Modifier.weight(1f)){Text(l.name,fontSize=14.sp,color=fg,fontWeight=FontWeight.Medium);Text(l.room,fontSize=12.sp,color=secondary)};if(l.id==nextId)Text("下一节课",color=accent,fontSize=10.sp,fontWeight=FontWeight.SemiBold)}}
   }}
   Spacer(Modifier.height(22.dp));SectionHeader("常用服务",fg,"管理"){onManage()}
-   plan.commonServices.chunked(3).forEachIndexed{rowIndex,row->
+   plan.commonServices.filterNot{it=="查看学分"||it=="智子校园"||it=="学生缴费"||it=="乐校通"}.chunked(3).forEachIndexed{rowIndex,row->
     Row(Modifier.fillMaxWidth().padding(top=if(rowIndex==0)0.dp else 9.dp),horizontalArrangement=Arrangement.spacedBy(9.dp)){
      row.forEach{service->ServiceCard(service,Modifier.weight(1f),fg,secondary,surface,onLongClick=if(service=="乐校通"){{onOpen("乐校通设置")}} else null){onOpen(service)}}
      repeat(3-row.size){Spacer(Modifier.weight(1f))}
@@ -752,7 +752,7 @@ class MainActivity:HapticActivity(){
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun ShortcutEditor(current:List<String>,close:()->Unit,save:(List<String>)->Unit){
- val allChoices=listOf("趣智校园","快递取件","乐校通","成绩查询","考试安排","查看学分","教务系统","宿舍电量查询","网上办事大厅","志愿汇","智子校园","必备指南","学生缴费")
+ val allChoices=listOf("趣智校园","快递取件","成绩查询","考试安排","教务系统","宿舍电量查询","网上办事大厅","志愿汇","必备指南")
  var selected by remember{mutableStateOf(current.toSet())}
  var items by remember{mutableStateOf((current.filter{it in allChoices}+allChoices.filter{it !in current}).distinct())}
  var dragging by remember{mutableStateOf<String?>(null)}
@@ -814,9 +814,9 @@ private fun lifeTone(name:String):Color=when(name){
  val dark=fg.luminance()>0.5f
  val hc=hubColors(dark)
  val groups=listOf(
-  "学习教务" to listOf("成绩查询" to "教务成绩","考试安排" to "教务考试","查看学分" to "公选课 / 模块学分","教务系统" to "选课/查询/教评"),
-  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","网上办事大厅" to "图书检索/校园卡","学生缴费" to "本科生缴费入口","必备指南" to "地图 / 校历","智子校园" to "二课/购电/充电桩"),
-  "生活工具" to listOf("趣智校园" to "公寓洗澡/1~15号楼","乐校通" to "智能水控/16~27号楼","快递取件" to "取件 / 身份码","宿舍电量查询" to "低电预警")
+  "学习教务" to listOf("成绩查询" to "教务成绩","考试安排" to "教务考试","教务系统" to "选课/查询/教评"),
+  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","网上办事大厅" to "图书检索/校园卡","必备指南" to "地图 / 校历"),
+  "生活工具" to listOf("趣智校园" to "公寓洗澡/1~15号楼","快递取件" to "取件 / 身份码","宿舍电量查询" to "低电预警")
  )
  Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=18.dp).padding(bottom=96.dp)){
   Spacer(Modifier.height(18.dp))

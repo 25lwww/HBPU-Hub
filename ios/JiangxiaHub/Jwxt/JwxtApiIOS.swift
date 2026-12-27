@@ -6,7 +6,7 @@ private final class JwxtSchoolTrustDelegate: NSObject, URLSessionDelegate {
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let host = challenge.protectionSpace.host.lowercased()
         if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-           host.hasSuffix("fjjxu.edu.cn"), let trust = challenge.protectionSpace.serverTrust {
+           host.hasSuffix("hbpu.edu.cn"), let trust = challenge.protectionSpace.serverTrust {
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
             completionHandler(.performDefaultHandling, nil)
@@ -64,9 +64,9 @@ enum JwxtApiIOS {
     }
 
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
-    private static let jwxtRoot = "https://jwxt.fjjxu.edu.cn/jwglxt/"
-    private static let authRoot = "https://authserver.fjjxu.edu.cn/authserver/"
-    private static let authLogin = "https://authserver.fjjxu.edu.cn/authserver/login?service=https%3A%2F%2Fjwxt.fjjxu.edu.cn%2Fsso%2Fjznewsixlogin"
+    private static let jwxtRoot = "https://jwglnew.hbpu.edu.cn/"
+    private static let authRoot = "https://cas.hbpu.edu.cn/lyuapServer/"
+    private static let authLogin = "https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
 
     private static func clean(_ s: String) -> String {
         s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
@@ -99,11 +99,11 @@ enum JwxtApiIOS {
     }
 
     private static func isLoginPage(_ finalURL: String, _ body: String) -> Bool {
-        finalURL.contains("login_slogin") || finalURL.contains("authserver.fjjxu.edu.cn") ||
+        finalURL.contains("login_slogin") || finalURL.contains("cas.hbpu.edu.cn") ||
             body.contains("id=\"yhm\"") || body.contains("id=\"casLoginForm\"") || body.contains("用户登录")
     }
     private static func isJwxtHome(_ url: String) -> Bool {
-        url.contains("jwxt.fjjxu.edu.cn") && !url.contains("login_slogin") && !url.contains("authserver.fjjxu.edu.cn")
+        url.contains("jwglnew.hbpu.edu.cn") && !url.contains("login_slogin") && !url.contains("cas.hbpu.edu.cn")
     }
 
     private static func formEncode(_ s: String) -> String {
@@ -171,11 +171,11 @@ enum JwxtApiIOS {
     private static func parsePeriods(_ jc: String) -> (Int, Int) {
         let nums = jc.components(separatedBy: CharacterSet.decimalDigits.inverted).filter { !$0.isEmpty }.compactMap { Int($0) }
         if nums.count >= 2 {
-            let a = min(max(nums[0], 1), 13)
-            let b = min(max(nums[1], a), 13)
+            let a = min(max(nums[0], 1), 8)
+            let b = min(max(nums[1], a), 8)
             return (a, b)
         }
-        let a = min(max(nums.first ?? 1, 1), 13)
+        let a = min(max(nums.first ?? 1, 1), 8)
         return (a, a)
     }
 

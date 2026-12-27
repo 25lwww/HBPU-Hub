@@ -15,6 +15,7 @@ struct AboutView: View {
     @State private var checking = false
 
     private let credits: [(String, String)] = [
+        ("江夏校园通 (Jiangxia-Hub)", "https://github.com/25lwww/jiangxia-hub"),
         ("CampusHub-User", "https://github.com/qianyumeng0228/CampusHub-User"),
         ("WUTer-pocket", "https://github.com/adrian147258/WUTer-pocket"),
         ("Android Design System Skills", "https://github.com/Yang-Ya-Chao/android-design-system-skills"),
@@ -27,17 +28,20 @@ struct AboutView: View {
         ("Schedule", "https://gitcode.com/2401_87059416/Schedule"),
         ("shangkeschedule", "https://github.com/qiqqqqq517/shangkeschedule"),
         ("轻屿课表", "https://github.com/Mutx163/mikcb"),
-        ("HBPU-Hub", "https://github.com/25lwww/HBPU-Hub"),
-        ("perfect-campus_electricity-alert", "https://github.com/zuwei522/perfect-campus_electricity-alert"),
-        ("wanmeixiaoyuandianfei", "https://github.com/peterli222/wanmeixiaoyuandianfei"),
-        ("campus-electricity-monitor", "https://github.com/jialiangh/campus-electricity-monitor"),
-        ("wanxiao-electric-apis", "https://github.com/Jursin/wanxiao-electric-apis"),
-        ("WMXY", "https://github.com/Mokusei-Hana/WMXY"),
-        ("campus-power-monitor", "https://github.com/devfishzen/campus-power-monitor"),
-        ("astrbot_plugin_wanmei_dorm_power", "https://github.com/cyqmq/astrbot_plugin_wanmei_dorm_power"),
-        ("sleepy", "https://github.com/lingion/sleepy"),
-        ("torn-pda", "https://github.com/Manuito83/torn-pda"),
-        ("DSHA", "https://github.com/DSH-APP/DSHA")
+        ("PTU Campus", "https://github.com/jbin5012-commits/PTU-campus"),
+        ("Mashiro2000/volunteer", "https://github.com/Mashiro2000/volunteer"),
+        ("ZYH-Lite", "https://github.com/m3144732936-droid/ZYH-Lite"),
+        ("kkkzbh/bot", "https://github.com/kkkzbh/bot"),
+        ("ydsj-auto", "https://github.com/blackpineapple114514/ydsj-auto"),
+        ("Zhuchen00123/sportworld", "https://github.com/Zhuchen00123/android_wh_sportworld_analyse"),
+        ("BillHughChen03/Electricity_HBPU", "https://github.com/BillHughChen03/Electricity_HBPU"),
+        ("hfut-elec-monitor", "https://github.com/homebrew-fat-ice/hfut-elec-monitor"),
+        ("astrbot_plugin_nuist_power", "https://github.com/wild0408/astrbot_plugin_nuist_power"),
+        ("Cleanwash", "https://github.com/MRhuang-zy/Cleanwash"),
+        ("YYYYYuanZi/HBLGLIB", "https://github.com/YYYYYuanZi/HBLGLIB"),
+        ("ZFCheckScores", "https://github.com/BillHughChen03/ZFCheckScores"),
+        ("GPA_HBPU", "https://github.com/BillHughChen03/GPA_HBPU"),
+        ("openschoolcn/zfn_api", "https://github.com/openschoolcn/zfn_api")
     ]
 
     private func checkUpdate() {
@@ -129,7 +133,7 @@ struct PrivacyView: View {
                     Text("声明与隐私边界")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(palette.fg)
-                    Text("本软件非福建江夏学院官方作品，仅由个人开发与维护，与学校官方及校内任何机构不存在隶属、合作、授权或赞助关系；软件中出现的学校名称、系统入口仅用于说明兼容对象，相关校园系统的知识产权归其权利人所有。")
+                    Text("本软件非湖北理工学院官方作品，仅由个人开发与维护，与学校官方及校内任何机构不存在隶属、合作、授权或赞助关系；软件中出现的学校名称、系统入口仅用于说明兼容对象，相关校园系统的知识产权归其权利人所有。")
                         .font(.system(size: 12))
                         .foregroundColor(palette.secondary)
                         .lineSpacing(4)
@@ -142,14 +146,6 @@ struct PrivacyView: View {
                         .foregroundColor(palette.secondary)
                         .lineSpacing(4)
                     Text("使用提示：学校教务、缴费、水控等第三方系统可能调整接口或规则，相关功能以实际可用为准；因使用第三方服务产生的账号、费用及数据风险由用户自行承担。")
-                        .font(.system(size: 12))
-                        .foregroundColor(palette.secondary)
-                        .lineSpacing(4)
-                    Text("仅供学习交流：本应用仅供学习、交流及个人校园生活辅助使用，不得用于商业用途、违法用途或对第三方系统进行干扰、滥用；请遵守学校规定及相关平台服务条款。")
-                        .font(.system(size: 12))
-                        .foregroundColor(palette.secondary)
-                        .lineSpacing(4)
-                    Text("免责声明：本应用与所对接的学校教务、完美校园、志愿汇、快递平台等第三方服务不存在隶属、合作、授权或赞助关系，相关名称、接口、商标及数据权利归各自权利人所有。因使用本应用产生的直接或间接损失、账号风险、数据风险、服务中断或合规责任，由使用者自行承担；如权利人认为相关内容侵犯其权益，请联系维护者处理。")
                         .font(.system(size: 12))
                         .foregroundColor(palette.secondary)
                         .lineSpacing(4)

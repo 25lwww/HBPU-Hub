@@ -23,9 +23,9 @@ import javax.crypto.spec.GCMParameterSpec
  * 前回填，并在进页面前用受保护页面探活，失效则回到统一认证登录页。
  */
 object JwxtSession {
-    const val AUTH_LOGIN_URL="https://authserver.fjjxu.edu.cn/authserver/login?service=https%3A%2F%2Fjwxt.fjjxu.edu.cn%2Fsso%2Fjznewsixlogin"
-    const val JWXT_MENU_URL="https://jwxt.fjjxu.edu.cn/jwglxt/xtgl/index_initMenu.html?jsdm=xs&echarts=1"
-    const val PROBE_URL="https://jwxt.fjjxu.edu.cn/jwglxt/xtgl/index_initMenu.html?jsdm=xs&echarts=1"
+    const val AUTH_LOGIN_URL="https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
+    const val JWXT_MENU_URL="https://jwglnew.hbpu.edu.cn/xtgl/index_initMenu.html?jsdm=xs&echarts=1"
+    const val PROBE_URL="https://jwglnew.hbpu.edu.cn/xtgl/index_initMenu.html?jsdm=xs&echarts=1"
     private const val USER_AGENT="Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
     private const val PREF="jwxt_session"
     private const val KEY="cookies_v1"
@@ -34,8 +34,8 @@ object JwxtSession {
     private data class Target(val url:String,val path:String)
     // CookieManager 只能拿到 name/value，拿不到单个 Cookie 的 path；这两个站点用固定路径回填。
     private val TARGETS=listOf(
-        Target("https://authserver.fjjxu.edu.cn/authserver/","/"),
-        Target("https://jwxt.fjjxu.edu.cn/jwglxt/","/jwglxt")
+        Target("https://cas.hbpu.edu.cn/lyuapServer/","/"),
+        Target("https://jwglnew.hbpu.edu.cn/","/")
     )
     data class SavedCookie(val url:String,val path:String,val name:String,val value:String)
     enum class ProbeState { VALID, EXPIRED, UNKNOWN }
@@ -161,9 +161,9 @@ object JwxtSession {
                 val s=if(code in 200..299)conn.inputStream else conn.errorStream
                 s?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}.orEmpty()
             }.getOrDefault("")
-            val loginPage=finalUrl.contains("login_slogin",true)||finalUrl.contains("authserver.fjjxu.edu.cn",true)||
+            val loginPage=finalUrl.contains("login_slogin",true)||finalUrl.contains("cas.hbpu.edu.cn",true)||
                 body.contains("id=\"yhm\"")||body.contains("id=\"casLoginForm\"")
-            val valid=code in 200..299&&finalUrl.contains("jwxt.fjjxu.edu.cn/jwglxt/",true)&&!loginPage
+            val valid=code in 200..299&&finalUrl.contains("jwglnew.hbpu.edu.cn/",true)&&!loginPage
             when{
                 valid->ProbeResult(ProbeState.VALID,finalUrl,"HTTP $code")
                 loginPage->ProbeResult(ProbeState.EXPIRED,finalUrl,"需要重新登录")

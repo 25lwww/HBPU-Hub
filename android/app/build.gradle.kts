@@ -12,8 +12,8 @@ android {
         applicationId = "edu.hbpu.hub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 116
-        versionName = "1.0.4"
+        versionCode = 117
+        versionName = "1.0.5"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a") }
     }
     signingConfigs {

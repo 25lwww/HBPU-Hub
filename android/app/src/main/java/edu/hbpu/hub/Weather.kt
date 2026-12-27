@@ -15,7 +15,7 @@ data class HubWeather(
 
 object WeatherRepository {
     private const val PREF="hub_weather"
-    private const val API_URL="https://api.open-meteo.com/v1/forecast?latitude=26.150&longitude=119.133&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m&timezone=Asia%2FShanghai"
+    private const val API_URL="https://api.open-meteo.com/v1/forecast?latitude=30.215&longitude=115.028&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m&timezone=Asia%2FShanghai"
     private fun desc(code:Int):String=when(code){
         0->"晴";1,2->"少云";3->"阴";45,48->"雾";
         51,53,55,56,57->"毛毛雨";61,63,65,66,67,80,81,82->"雨";

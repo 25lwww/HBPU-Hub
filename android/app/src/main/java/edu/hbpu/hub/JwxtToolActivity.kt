@@ -33,9 +33,9 @@ import org.json.JSONArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val JWXT_MENU="https://jwxt.fjjxu.edu.cn/jwglxt/xtgl/index_initMenu.html?jsdm=xs&_t=1797461970931&echarts=1#"
+private const val JWXT_MENU="https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
 // 办事大厅首页会检测浏览器能力，内置 WebView 易被重定向到浏览器不支持页；加 browser=no 跳过检测。
-private const val EHALL_URL="https://ehall.fjjxu.edu.cn/new/index.html?browser=no"
+private const val EHALL_URL="https://ehall.hbpu.edu.cn/new/index.html?browser=no"
 
 internal fun toolUrl(name:String)=when(name){
     "教务系统"->JWXT_MENU
@@ -106,7 +106,7 @@ class JwxtToolActivity:HapticActivity(){
             }else{
                 Handler(Looper.getMainLooper()).postDelayed({
                     val u=view.url.orEmpty()
-                    if(autoReloginArmed&&u.contains("authserver.fjjxu.edu.cn")){
+                    if(autoReloginArmed&&u.contains("cas.hbpu.edu.cn")){
                         autoReloginArmed=false;message="自动登录未成功（可能需要验证码），请手动登录"
                     }
                 },5000)
@@ -159,15 +159,15 @@ class JwxtToolActivity:HapticActivity(){
                         webViewClient=object:WebViewClient(){
                             override fun onReceivedSslError(view:WebView,handler:SslErrorHandler,error:SslError){
                                 val host=runCatching{android.net.Uri.parse(error.url).host}.getOrNull().orEmpty()
-                                if(host.endsWith("fjjxu.edu.cn")||host.endsWith(".fjjxu.edu.cn"))handler.proceed()else{handler.cancel();message="证书错误：${host}"}
+                                if(host.endsWith("hbpu.edu.cn")||host.endsWith(".hbpu.edu.cn"))handler.proceed()else{handler.cancel();message="证书错误：${host}"}
                             }
                             override fun onPageFinished(view:WebView,pageUrl:String){
-                                title=if(pageUrl.contains("authserver"))"统一身份认证" else name
+                                title=(if(pageUrl.contains("authserver")||pageUrl.contains("cas.hbpu.edu.cn"))"统一身份认证" else name)
                                 if(name=="教务系统"){
                                     when{
                                         pageUrl.contains("login_slogin.html")->{autoReloginArmed=true;autoReloginTried=false;message="教务登录已失效，正在尝试自动登录…";view.loadUrl(JwxtSession.AUTH_LOGIN_URL)}
-                                        pageUrl.contains("jwxt.fjjxu.edu.cn/jwglxt/")->{autoReloginArmed=false;autoReloginTried=false;JwxtSession.captureAndSave(context);message="教务登录状态有效"}
-                                        pageUrl.contains("authserver.fjjxu.edu.cn")->{
+                                        pageUrl.contains("jwglnew.hbpu.edu.cn/")->{autoReloginArmed=false;autoReloginTried=false;JwxtSession.captureAndSave(context);message="教务登录状态有效"}
+                                        pageUrl.contains("cas.hbpu.edu.cn")->{
                                             if(autoReloginArmed){
                                                 if(autoReloginTried){autoReloginArmed=false;message="自动登录未成功（可能需要验证码），请手动登录"}
                                                 else maybeAutoLogin(view)
@@ -184,7 +184,7 @@ class JwxtToolActivity:HapticActivity(){
                 )
                 if(quickFill)QuickFillFab(Modifier.align(Alignment.BottomEnd),onFill={quickFillNow()},onEdit={showCred=true})
             }
-            Text(if(name=="学校官网")"福建江夏学院官网 · 内置浏览器" else "共享教务登录态 · 右下角钥匙快速填充账密，长按修改",fontSize=11.sp,
+            Text(if(name=="学校官网")"湖北理工学院官网 · 内置浏览器" else "共享教务登录态 · 右下角钥匙快速填充账密，长按修改",fontSize=11.sp,
                 color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
         }
     }

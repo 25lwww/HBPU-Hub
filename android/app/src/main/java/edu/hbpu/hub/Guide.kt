@@ -45,19 +45,13 @@ data class GuideImage(val id:String,val title:String,val resId:Int,val section:S
 
 object Guides {
     val images=listOf(
-        GuideImage("cal_1","上学期校历",R.drawable.guide_calendar_1,"校历"),
-        GuideImage("cal_2","下学期校历",R.drawable.guide_calendar_2,"校历"),
-        GuideImage("course_select","选课教程",R.drawable.guide_course_select,"选课"),
-        GuideImage("map_1","校园地图1",R.drawable.guide_map_1,"校园地图"),
-        GuideImage("map_2","校园地图2",R.drawable.guide_map_2,"校园地图"),
-        GuideImage("map_3","校园地图3",R.drawable.guide_map_3,"校园地图"),
-        GuideImage("map_4","校园地图4",R.drawable.guide_map_4,"校园地图"),
-        GuideImage("map_5","校园地图5",R.drawable.guide_map_5,"校园地图"),
-        GuideImage("express","快递站点",R.drawable.guide_express,"校园生活"),
-        GuideImage("wifi","校园WiFi账密",R.drawable.guide_wifi,"校园生活")
+        GuideImage("calendar","校历",R.drawable.guide_calendar,"校历"),
+        GuideImage("map","校园地图",R.drawable.guide_map,"校园地图")
     )
-    val sections=listOf("校历","选课","校园生活","校园地图")
-    fun byId(id:String)=images.firstOrNull{it.id==id}
+    val sections=listOf("校历","校园地图")
+    fun byId(id:String):GuideImage? = images.firstOrNull{it.id==id}
+        ?: images.firstOrNull{ it.id=="map" && id.startsWith("map_") }
+        ?: images.firstOrNull{ it.id=="calendar" && id.startsWith("cal_") }
 }
 
 fun openGuides(c:Context){c.startActivity(Intent(c,GuideActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}

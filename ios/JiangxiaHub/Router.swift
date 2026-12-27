@@ -105,7 +105,7 @@ final class HubRouter: ObservableObject {
         case "必备指南": sheet = .guides
         case "教务系统": sheet = .jwxtLogin
         case "网上办事大厅":
-            if let url = URL(string: "https://ehall.fjjxu.edu.cn/new/index.html") { UIApplication.shared.open(url) }
+            if let url = URL(string: "https://ehall.hbpu.edu.cn/new/index.html") { UIApplication.shared.open(url) }
         case "学校官网": sheet = .jwxtTool("学校官网")
         case "成绩查询": sheet = .jwxtGrades
         case "考试安排": sheet = .jwxtExams

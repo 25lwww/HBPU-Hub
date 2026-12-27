@@ -82,16 +82,16 @@ struct CourseEditorView: View {
                 }
                 Section(header: Text("节次范围")) {
                     Picker("开始节次", selection: $first) {
-                        ForEach(1...13, id: \.self) { n in Text("第\(n)节").tag(n) }
+                        ForEach(1...8, id: \.self) { n in Text("第\(n)节").tag(n) }
                     }
                     Picker("结束节次", selection: $last) {
-                        ForEach(1...13, id: \.self) { n in Text("第\(n)节").tag(n) }
+                        ForEach(1...8, id: \.self) { n in Text("第\(n)节").tag(n) }
                     }
                 }
                 Section(header: Text("课程颜色（新课程默认柔和彩色）")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            ForEach(0..<13, id: \.self) { i in
+                            ForEach(0..<8, id: \.self) { i in
                                 Button(action: { color = i }) {
                                     Text(colorNames[i])
                                         .font(.system(size: 12))

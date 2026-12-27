@@ -14,9 +14,9 @@ enum JwxtImport {
             if f.count < 7 { continue }
             guard let day = Int(f[0].trimmed), (1...7).contains(day) else { continue }
             guard let firstRaw = Int(f[1].trimmed) else { continue }
-            let first = min(max(firstRaw, 1), 13)
+            let first = min(max(firstRaw, 1), 8)
             let lastRaw = Int(f[2].trimmed) ?? first
-            let last = min(max(lastRaw, first), 13)
+            let last = min(max(lastRaw, first), 8)
             let name = String(f[3].trimmed.prefix(80))
             if name.isEmpty { continue }
             let (weeks, parity) = parseWeeks(f[4], defaultWeeks: defaultWeeks)

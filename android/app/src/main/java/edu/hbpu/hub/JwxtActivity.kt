@@ -32,7 +32,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val LOGIN_URL="https://authserver.fjjxu.edu.cn/authserver/login?service=https://jwxt.fjjxu.edu.cn/sso/jznewsixlogin"
+private const val LOGIN_URL="https://cas.hbpu.edu.cn/lyuapServer/login?service=https://portal.hbpu.edu.cn:4106/shiro-cas"
 
 class JwxtActivity:HapticActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -95,7 +95,7 @@ class JwxtActivity:HapticActivity(){
                 // 页面被验证码/滑块拦住时不会跳转，超时后停止自动尝试并让用户手动完成。
                 Handler(Looper.getMainLooper()).postDelayed({
                     val u=view.url.orEmpty()
-                    if(autoReloginArmed&&u.contains("authserver.fjjxu.edu.cn")){
+                    if(autoReloginArmed&&u.contains("cas.hbpu.edu.cn")){
                         autoReloginArmed=false;status="自动登录未成功（可能需要验证码），请手动登录"
                     }
                 },5000)
@@ -183,14 +183,14 @@ class JwxtActivity:HapticActivity(){
                             webViewClient=object:WebViewClient(){
                                 override fun onPageFinished(view:WebView,url:String){
                                     title=when{
-                                        url.contains("authserver")->"统一身份认证"
-                                        url.contains("jwxt")->"教务系统"
+                                        (url.contains("authserver")||url.contains("cas.hbpu.edu.cn"))->"统一身份认证"
+                                        (url.contains("jwxt")||url.contains("jwglnew.hbpu.edu.cn"))->"教务系统"
                                         else->"教务页面"
                                     }
                                     when{
                                         url.contains("login_slogin.html")->{autoReloginArmed=true;autoReloginTried=false;status="教务登录已失效，正在尝试自动登录…";view.loadUrl(LOGIN_URL)}
-                                        url.contains("jwxt.fjjxu.edu.cn/jwglxt/")->{autoReloginArmed=false;autoReloginTried=false;JwxtSession.captureAndSave(ctx)}
-                                        url.contains("authserver.fjjxu.edu.cn")->{
+                                        url.contains("jwglnew.hbpu.edu.cn/")->{autoReloginArmed=false;autoReloginTried=false;JwxtSession.captureAndSave(ctx)}
+                                        url.contains("cas.hbpu.edu.cn")->{
                                             if(autoReloginArmed){
                                                 if(autoReloginTried){autoReloginArmed=false;status="自动登录未成功（可能需要验证码），请手动登录"}
                                                 else maybeAutoLogin(view)

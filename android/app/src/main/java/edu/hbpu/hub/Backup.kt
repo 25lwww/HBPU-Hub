@@ -45,10 +45,10 @@ private val BACKUP_PARTS = listOf(
 )
 
 private val WEB_COOKIE_URLS = listOf(
-    "https://authserver.fjjxu.edu.cn/",
-    "https://jwxt.fjjxu.edu.cn/",
-    "https://ehall.fjjxu.edu.cn/",
-    "https://www.fjjxu.edu.cn/"
+    "https://cas.hbpu.edu.cn/",
+    "https://jwglnew.hbpu.edu.cn/",
+    "https://ehall.hbpu.edu.cn/",
+    "https://www.hbpu.edu.cn/"
 )
 
 /** 收集教务/统一身份认证等内置 WebView 的 Cookie（同名/同域，url+path 足够恢复） */

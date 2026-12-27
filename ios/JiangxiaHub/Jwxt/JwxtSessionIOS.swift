@@ -27,7 +27,7 @@ enum JwxtSessionIOS {
     }
 
     private static func isTargetDomain(_ domain: String) -> Bool {
-        domain.contains("fjjxu.edu.cn")
+        domain.contains("hbpu.edu.cn")
     }
 
     private static func loadSnapshot() -> Snapshot? {
