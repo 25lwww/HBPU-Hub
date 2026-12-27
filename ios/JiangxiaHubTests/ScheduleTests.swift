@@ -103,7 +103,8 @@ final class ScheduleTests: XCTestCase {
 
     func testEditorValidation() {
         XCTAssertTrue(Lesson.valid(weeks: "1-6,9-21", date: "", first: 1, last: 2))
-        XCTAssertTrue(Lesson.valid(weeks: "1-21", date: "2026-03-10", first: 1, last: 13))
+        XCTAssertTrue(Lesson.valid(weeks: "1-21", date: "2026-03-10", first: 1, last: 8))
+        XCTAssertFalse(Lesson.valid(weeks: "1-21", date: "", first: 1, last: 9))
         XCTAssertFalse(Lesson.valid(weeks: "1-60", date: "", first: 1, last: 2))
         XCTAssertFalse(Lesson.valid(weeks: "abc", date: "", first: 1, last: 2))
         XCTAssertFalse(Lesson.valid(weeks: "1-21", date: "2026-3-1", first: 1, last: 2))
