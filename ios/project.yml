@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "1.0.3"
-    CURRENT_PROJECT_VERSION: "84"
+    MARKETING_VERSION: "1.0.4"
+    CURRENT_PROJECT_VERSION: "85"
     IPHONEOS_DEPLOYMENT_TARGET: "14.0"
 targets:
   JiangxiaHub:
@@ -20,7 +20,7 @@ targets:
           - "Info.plist"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: edu.fjjxu.hub
+        PRODUCT_BUNDLE_IDENTIFIER: edu.hbpu.hub
         PRODUCT_NAME: JiangxiaHub
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: JiangxiaHub/Info.plist
@@ -28,7 +28,7 @@ targets:
       path: JiangxiaHub/Info.plist
       properties:
         CFBundleDevelopmentRegion: zh_CN
-        CFBundleDisplayName: 江夏校园通
+        CFBundleDisplayName: 湖理校园通
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -46,7 +46,7 @@ targets:
           - bluetooth-central
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
-          - edu.fjjxu.hub.refresh
+          - edu.hbpu.hub.refresh
         ITSAppUsesNonExemptEncryption: false
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

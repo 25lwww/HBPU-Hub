@@ -17,7 +17,7 @@ enum JwxtSessionIOS {
         let savedAt: Double
         let cookies: [SavedCookie]
     }
-    private static let service = "edu.fjjxu.hub.jwxt.session"
+    private static let service = "edu.hbpu.hub.jwxt.session"
     private static let account = "cookies"
 
     private static var baseQuery: [String: Any] {

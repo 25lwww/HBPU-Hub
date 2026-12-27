@@ -496,7 +496,7 @@ struct QizhiHomeView: View {
         var ledger = ""
         let group = DispatchGroup()
         let sem = DispatchSemaphore(value: 4)
-        let queue = DispatchQueue(label: "edu.fjjxu.hub.qizhi.lookup", attributes: .concurrent)
+        let queue = DispatchQueue(label: "edu.hbpu.hub.qizhi.lookup", attributes: .concurrent)
         for cand in candidates {
             sem.wait()
             group.enter()
@@ -789,28 +789,39 @@ struct QizhiHomeView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             if let ble = QizhiStore.bleSession(s), ble.sn == device.sn {
                 let res = QzBleFlow.close(session: s, bleSession: ble)
-                DispatchQueue.main.async {
-                    busy = false
-                    switch res {
-                    case .closed(let api):
+                switch res {
+                case .closed(let api):
+                    DispatchQueue.main.async {
                         clearActiveOrder(device)
                         let money = QizhiAPI.str(api?.data?["upMoney"])
                         status = "蓝牙用水已结束并完成结算" + (money.isEmpty ? "" : " · 消费 ¥\(money)")
-                    case .settledPending(let m):
+                        busy = false
+                    }
+                    return
+                case .settledPending(let m):
+                    DispatchQueue.main.async {
                         registerPending(orderNo: ble.orderNo, device: device, startedAtMs: startSnapshot)
                         clearActiveOrder(device)
                         status = m
-                    case .pending(let m), .failed(let m):
-                        status = m
+                        busy = false
                     }
+                    return
+                case .pending(let m), .failed(let m):
+                    DispatchQueue.main.async { status = m }
                 }
-                return
+                // 蓝牙未确认关闭时继续尝试云端关水
             }
             let pre = QizhiAPI.currentOrder(s, sn: device.sn)
             let order = QizhiAPI.str(pre.data?["orderNo"])
             let isOwner = (pre.data?["isOwner"] as? Bool) ?? false
             guard pre.ok, isOwner, order == device.activeOrder else {
-                DispatchQueue.main.async { busy = false; status = "无法确认订单仍归属当前账户，未发送关水请求" }
+                let old = device.activeOrder
+                DispatchQueue.main.async {
+                    if !old.isEmpty { registerPending(orderNo: old, device: device, startedAtMs: startSnapshot) }
+                    clearActiveOrder(device)
+                    busy = false
+                    status = "订单状态冲突，已强制结束本地用水记录；如已扣费请稍后核对账单"
+                }
                 return
             }
             let close = QizhiAPI.stop(s, sn: device.sn, order: device.activeOrder)
@@ -842,12 +853,24 @@ struct QizhiHomeView: View {
                         return
                     }
                     if !stillOwner {
-                        DispatchQueue.main.async { busy = false; status = "订单状态变化，已停止自动复核，请重新检查" }
+                        let old = device.activeOrder
+                        DispatchQueue.main.async {
+                            if !old.isEmpty { registerPending(orderNo: old, device: device, startedAtMs: startSnapshot) }
+                            clearActiveOrder(device)
+                            busy = false
+                            status = "订单状态变化，已强制结束本地用水记录，请稍后核对账单"
+                        }
                         return
                     }
                 }
                 if attempt == 6 {
-                    DispatchQueue.main.async { busy = false; status = "设备仍未确认空闲；保留订单状态，请稍后重试" }
+                    let old = device.activeOrder
+                    DispatchQueue.main.async {
+                        if !old.isEmpty { registerPending(orderNo: old, device: device, startedAtMs: startSnapshot) }
+                        clearActiveOrder(device)
+                        busy = false
+                        status = "设备未确认空闲，已强制结束本地用水记录，请稍后核对账单"
+                    }
                 }
             }
         }

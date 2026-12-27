@@ -28,7 +28,7 @@
         <package android:name="com.tencent.mm" />
         <package android:name="com.eg.android.AlipayGphone" />
     </queries>
-    <application android:theme="@style/AppTheme" android:label="江夏校园通" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
+    <application android:theme="@style/AppTheme" android:label="湖理校园通" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
@@ -44,7 +44,7 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" /></provider>
         <service android:name=".QizhiWatchService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".PickupSmsListener" android:exported="true" android:label="快递取件短信识别" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>
-        <service android:name=".HubTileService" android:exported="true" android:icon="@android:drawable/ic_menu_info_details" android:label="江夏校园通" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
+        <service android:name=".HubTileService" android:exported="true" android:icon="@android:drawable/ic_menu_info_details" android:label="湖理校园通" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"><intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter></service>
         <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="课程提醒后台常驻：维持低耗电常驻通知与提醒闹钟" />
         </service>
@@ -52,6 +52,6 @@
         <activity android:name=".XuexitongActivity" android:exported="false" android:label="作业系统" android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver android:name=".Alerts" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter></receiver>
-        <receiver android:name=".DayWidget" android:exported="false" android:label="当天课程表"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="edu.fjjxu.hub.widget.NAV"/><action android:name="edu.fjjxu.hub.widget.PREV"/><action android:name="edu.fjjxu.hub.widget.NEXT"/><action android:name="edu.fjjxu.hub.widget.PAGE_PREV"/><action android:name="edu.fjjxu.hub.widget.PAGE_NEXT"/><action android:name="edu.fjjxu.hub.widget.TODAY"/><action android:name="edu.fjjxu.hub.widget.TICK"/><action android:name="edu.fjjxu.hub.widget.PERIODIC"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day"/></receiver>
+        <receiver android:name=".DayWidget" android:exported="false" android:label="当天课程表"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="edu.hbpu.hub.widget.NAV"/><action android:name="edu.hbpu.hub.widget.PREV"/><action android:name="edu.hbpu.hub.widget.NEXT"/><action android:name="edu.hbpu.hub.widget.PAGE_PREV"/><action android:name="edu.hbpu.hub.widget.PAGE_NEXT"/><action android:name="edu.hbpu.hub.widget.TODAY"/><action android:name="edu.hbpu.hub.widget.TICK"/><action android:name="edu.hbpu.hub.widget.PERIODIC"/><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day"/></receiver>
     </application>
 </manifest>

@@ -37,10 +37,10 @@ jobs:
         run: |
           cd android
           VER=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)"/\1/')
-          cp app/build/outputs/apk/release/app-release.apk "JiangxiaHub-${VER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "HBPUHub-${VER}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/JiangxiaHub-*.apk
+          path: android/HBPUHub-*.apk
           retention-days: 14

@@ -105,7 +105,7 @@ enum ReminderPlanner {
 final class ReminderCenter {
     static let shared = ReminderCenter()
     private let center = UNUserNotificationCenter.current()
-    private let queue = DispatchQueue(label: "edu.fjjxu.hub.reminders")
+    private let queue = DispatchQueue(label: "edu.hbpu.hub.reminders")
 
     func requestAuthorization(_ completion: @escaping (Bool) -> Void) {
         center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
@@ -154,7 +154,7 @@ private final class BackgroundTaskLatch {
 }
 
 enum HubBackground {
-    static let refreshID = "edu.fjjxu.hub.refresh"
+    static let refreshID = "edu.hbpu.hub.refresh"
 
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshID, using: nil) { task in

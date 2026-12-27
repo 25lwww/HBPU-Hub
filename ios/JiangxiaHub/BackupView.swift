@@ -13,7 +13,7 @@ enum BackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .shortPassword: return "备份密码至少8位"
-        case .badFile: return "不是江夏校园通备份文件"
+        case .badFile: return "不是湖理校园通备份文件"
         case .badVersion: return "备份文件版本过新，请更新应用"
         case .decryptFailed: return "密码错误或文件损坏"
         }
@@ -413,7 +413,7 @@ struct BackupPanel: View {
             let url = dir.appendingPathComponent(name)
             try data.write(to: url, options: .atomic)
             sheet = nil
-            message = "导出成功（\(partsSummary(plannedParts))）：\(name) 已保存到「文件」App → 我的 iPhone → 江夏校园通"
+            message = "导出成功（\(partsSummary(plannedParts))）：\(name) 已保存到「文件」App → 我的 iPhone → 湖理校园通"
         } catch {
             message = error.localizedDescription
         }

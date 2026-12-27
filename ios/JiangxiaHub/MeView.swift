@@ -213,7 +213,7 @@ struct MeView: View {
                 .buttonStyle(PlainButtonStyle())
 
                 Button(action: {
-                    let subject = "江夏校园通反馈与建议".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                    let subject = "湖理校园通反馈与建议".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                     if let url = URL(string: "mailto:erwuliang@qq.com?subject=\(subject)"), UIApplication.shared.canOpenURL(url) {
                         UIApplication.shared.open(url)
                     } else {

@@ -56,12 +56,12 @@ jobs:
           ls -la "$APP" | head -20
           rm -rf build/Payload && mkdir -p build/Payload && cp -R "$APP" build/Payload/
           cd build
-          zip -qry "../JiangxiaHub-${VER}.ipa" Payload
+          zip -qry "../HBPUHub-${VER}.ipa" Payload
           cd ..
-          unzip -l "JiangxiaHub-${VER}.ipa" | head -20
+          unzip -l "HBPUHub-${VER}.ipa" | head -20
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: ios/JiangxiaHub-*.ipa
+          path: ios/HBPUHub-*.ipa
           retention-days: 14

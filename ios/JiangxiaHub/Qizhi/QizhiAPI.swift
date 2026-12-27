@@ -67,7 +67,7 @@ enum QizhiAPI {
 
     // MARK: 会话存储（Keychain）
 
-    private static let keychainService = "edu.fjjxu.hub.qizhi"
+    private static let keychainService = "edu.hbpu.hub.qizhi"
     private static let keychainAccount = "session"
 
     private static let fallbackKey = "qz.session.fallback"

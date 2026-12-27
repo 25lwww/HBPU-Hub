@@ -6,14 +6,14 @@ plugins {
     kotlin("plugin.serialization") version "2.0.21"
 }
 android {
-    namespace = "edu.fjjxu.hub"
+    namespace = "edu.hbpu.hub"
     compileSdk = 35
     defaultConfig {
-        applicationId = "edu.fjjxu.hub"
+        applicationId = "edu.hbpu.hub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 115
-        versionName = "1.0.3"
+        versionCode = 116
+        versionName = "1.0.4"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a") }
     }
     signingConfigs {

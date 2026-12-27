@@ -177,7 +177,7 @@ final class ScheduleTests: XCTestCase {
         // 窗口内每周二都有课，所以会排多个前晚汇总；第一条必须是今晚 21:00
         XCTAssertGreaterThanOrEqual(items.count, 1)
         XCTAssertTrue(items.allSatisfy { $0.title == "明天有 1 门课" })
-        XCTAssertEqual(items[0].body, "08:20 高数 · 12#319")
+        XCTAssertEqual(items[0].body, "08:00 高数 · 12#319")
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm"

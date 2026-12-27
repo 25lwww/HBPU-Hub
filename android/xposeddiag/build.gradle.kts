@@ -2,10 +2,10 @@ plugins {
     id("com.android.application") version "8.7.3"
 }
 android {
-    namespace = "edu.fjjxu.hub.diag"
+    namespace = "edu.hbpu.hub.diag"
     compileSdk = 35
     defaultConfig {
-        applicationId = "edu.fjjxu.hub.diag"
+        applicationId = "edu.hbpu.hub.diag"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

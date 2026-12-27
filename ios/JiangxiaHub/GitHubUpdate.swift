@@ -17,10 +17,10 @@ struct GitHubUpdatePrompt: Identifiable {
 /// 优先走 gh-proxy 加速接口（支持 REST API 代理），失败才回退官方 api.github.com；
 /// 下载链接按版本号统一改写成 v6.gh-proxy.org 加速直链。
 enum GitHubUpdate {
-    private static let apiProxy = "https://gh-proxy.com/https://api.github.com/repos/25lwww/jiangxia-hub/releases/latest"
-    private static let apiOfficial = "https://api.github.com/repos/25lwww/jiangxia-hub/releases/latest"
-    private static let downloadProxyPrefix = "https://v6.gh-proxy.org/https://github.com/25lwww/jiangxia-hub/releases/download"
-    private static let pageProxy = "https://gh-proxy.com/#https://github.com/25lwww/jiangxia-hub/releases/latest"
+    private static let apiProxy = "https://gh-proxy.com/https://api.github.com/repos/25lwww/HBPU-Hub/releases/latest"
+    private static let apiOfficial = "https://api.github.com/repos/25lwww/HBPU-Hub/releases/latest"
+    private static let downloadProxyPrefix = "https://v6.gh-proxy.org/https://github.com/25lwww/HBPU-Hub/releases/download"
+    private static let pageProxy = "https://gh-proxy.com/#https://github.com/25lwww/HBPU-Hub/releases/latest"
 
     static func fetch(completion: @escaping (GitHubReleaseInfo?) -> Void) {
         fetch(from: apiProxy) { info in
@@ -37,7 +37,7 @@ enum GitHubUpdate {
         var req = URLRequest(url: url)
         req.timeoutInterval = 12
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("JiangxiaHub/\(AppMeta.version)", forHTTPHeaderField: "User-Agent")
+        req.setValue("HBPUHub/\(AppMeta.version)", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: req) { data, _, _ in
             guard let data = data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let tagRaw = j["tag_name"] as? String else {

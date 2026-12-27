@@ -88,7 +88,7 @@ enum ZhiyuanhuiAPI {
 
     // MARK: - 会话存储
 
-    private static let keychainService = "edu.fjjxu.hub.zyh"
+    private static let keychainService = "edu.hbpu.hub.zyh"
     private static let keychainAccount = "session"
     private static let fallbackKey = "zyh.session.fallback"
 

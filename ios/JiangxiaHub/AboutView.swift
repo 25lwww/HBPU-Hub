@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppMeta {
-    static let repo = "https://github.com/25lwww/jiangxia-hub"
+    static let repo = "https://github.com/25lwww/HBPU-Hub"
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.3.0"
     }
@@ -65,7 +65,7 @@ struct AboutView: View {
                     Text("关于与开源致谢")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(palette.fg)
-                    Text("江夏校园通 (by @25lwww)")
+                    Text("湖理校园通 (by @25lwww)")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(palette.fg)
                     Text("版本 \(AppMeta.version)  ·  Apache-2.0")

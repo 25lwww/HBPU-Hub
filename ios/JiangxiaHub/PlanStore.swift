@@ -41,7 +41,7 @@ final class PlanStore: ObservableObject {
     @Published var revision: Int = 0
 
     private let fileURL: URL
-    private let io = DispatchQueue(label: "edu.fjjxu.hub.planstore")
+    private let io = DispatchQueue(label: "edu.hbpu.hub.planstore")
 
     private init() {
         let fm = FileManager.default

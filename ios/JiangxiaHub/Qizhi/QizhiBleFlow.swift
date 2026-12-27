@@ -308,7 +308,7 @@ enum QzBleFlow {
 /// 订单监视（对应 Android 的 QizhiWatchService；iOS 无前台服务，改为 App 存活期间的定时复核 + 本地通知）
 final class QzWatcher {
     static let shared = QzWatcher()
-    private let queue = DispatchQueue(label: "edu.fjjxu.hub.qizhi.watch")
+    private let queue = DispatchQueue(label: "edu.hbpu.hub.qizhi.watch")
     private var token = 0
 
     func start(session: QzSession) {
@@ -409,7 +409,7 @@ final class QzWatcher {
 
     private func notify(_ text: String) {
         let content = UNMutableNotificationContent()
-        content.title = "江夏校园通 · 趣智校园"
+        content.title = "湖理校园通 · 趣智校园"
         content.body = text
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
