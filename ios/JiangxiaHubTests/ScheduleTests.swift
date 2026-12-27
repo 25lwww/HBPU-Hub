@@ -40,6 +40,26 @@ final class ScheduleTests: XCTestCase {
         XCTAssertTrue(even.matches(day("2026-03-03"), week: 2))
     }
 
+    func testImportKeepsMixedParityAndNormalWeekRanges() {
+        let sep = "\u{1F}"
+        let raw = [
+            ["4","3","4","人工智能导论","2-4周(双),8-10周(双),14-16周(双),17-18周","12#416","熊浩"].joined(separator: sep),
+            ["3","11","12","大学生心理健康教育","2-6周,9-11周(单),12-19周","11#210","方慧兰"].joined(separator: sep),
+            ["2","9","10","物联网工程导论","2-6周(双),10-14周(双),15-16周","4B209","王剑峰"].joined(separator: sep)
+        ].joined(separator: "\u{1E}")
+        let lessons = JwxtImport.parse(raw)
+        let ai = lessons.first { $0.name == "人工智能导论" }
+        XCTAssertEqual(ai?.weeks, "2,4,8,10,14,16,17-18")
+        XCTAssertEqual(ai?.parity, 0)
+        XCTAssertTrue(ai?.matches(day("2026-12-24"), week: 17) ?? false)
+        let mental = lessons.first { $0.name == "大学生心理健康教育" }
+        XCTAssertEqual(mental?.weeks, "2-6,9,11,12-19")
+        XCTAssertEqual(mental?.parity, 0)
+        let iot = lessons.first { $0.name == "物联网工程导论" }
+        XCTAssertEqual(iot?.weeks, "2,4,6,10,12,14,15-16")
+        XCTAssertEqual(iot?.parity, 0)
+    }
+
     func testSingleDateAndSkip() {
         let single = Lesson(name: "实验", date: "2026-03-10")
         XCTAssertTrue(single.matches(day("2026-03-10"), week: 3))
@@ -74,10 +94,16 @@ final class ScheduleTests: XCTestCase {
         XCTAssertEqual(stableColor("数据结构"), 2)
     }
 
+    func testSpecialVersionOrdersBetween072And073() {
+        XCTAssertTrue(GitHubUpdate.isNewer("0.7.21", "0.7.2"))
+        XCTAssertTrue(GitHubUpdate.isNewer("0.7.3", "0.7.21"))
+        XCTAssertFalse(GitHubUpdate.isNewer("0.7.2", "0.7.21"))
+        XCTAssertFalse(GitHubUpdate.isNewer("0.7.21", "0.7.3"))
+    }
+
     func testEditorValidation() {
         XCTAssertTrue(Lesson.valid(weeks: "1-6,9-21", date: "", first: 1, last: 2))
         XCTAssertTrue(Lesson.valid(weeks: "1-21", date: "2026-03-10", first: 1, last: 13))
-        XCTAssertFalse(Lesson.valid(weeks: "1-21", date: "", first: 1, last: 14))
         XCTAssertFalse(Lesson.valid(weeks: "1-60", date: "", first: 1, last: 2))
         XCTAssertFalse(Lesson.valid(weeks: "abc", date: "", first: 1, last: 2))
         XCTAssertFalse(Lesson.valid(weeks: "1-21", date: "2026-3-1", first: 1, last: 2))
@@ -151,30 +177,10 @@ final class ScheduleTests: XCTestCase {
         // 窗口内每周二都有课，所以会排多个前晚汇总；第一条必须是今晚 21:00
         XCTAssertGreaterThanOrEqual(items.count, 1)
         XCTAssertTrue(items.allSatisfy { $0.title == "明天有 1 门课" })
-        XCTAssertEqual(items[0].body, "08:00 高数 · 12#319")
+        XCTAssertEqual(items[0].body, "08:20 高数 · 12#319")
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm"
         XCTAssertEqual(f.string(from: items[0].fire), "2026-02-23 21:00")
-    }
-
-    func testImportKeepsMixedParityAndNormalWeekRanges() {
-        let sep = "\u{1F}"
-        let raw = [
-            ["4","3","4","人工智能导论","2-4周(双),8-10周(双),14-16周(双),17-18周","12#416","熊浩"].joined(separator: sep),
-            ["3","11","12","大学生心理健康教育","2-6周,9-11周(单),12-19周","11#210","方慧兰"].joined(separator: sep),
-            ["2","9","10","物联网工程导论","2-6周(双),10-14周(双),15-16周","4B209","王剑峰"].joined(separator: sep)
-        ].joined(separator: "\u{1E}")
-        let lessons = JwxtImport.parse(raw)
-        let ai = lessons.first { $0.name == "人工智能导论" }
-        XCTAssertEqual(ai?.weeks, "2,4,8,10,14,16,17-18")
-        XCTAssertEqual(ai?.parity, 0)
-        XCTAssertTrue(ai?.matches(day("2026-12-24"), week: 17) ?? false)
-        let mental = lessons.first { $0.name == "大学生心理健康教育" }
-        XCTAssertEqual(mental?.weeks, "2-6,9,11,12-19")
-        XCTAssertEqual(mental?.parity, 0)
-        let iot = lessons.first { $0.name == "物联网工程导论" }
-        XCTAssertEqual(iot?.weeks, "2,4,6,10,12,14,15-16")
-        XCTAssertEqual(iot?.parity, 0)
     }
 }

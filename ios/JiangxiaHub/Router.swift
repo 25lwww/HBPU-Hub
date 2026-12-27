@@ -7,13 +7,12 @@ enum HubSheet: Identifiable {
     case guides
     case jwxtLogin
     case jwxtTool(String)
-    case lexSettings
+    case jwxtGrades
+    case jwxtExams
     case zhiyuanhui
-    case sportworld
-    case huixin
-    case pangguai
-    case library
-    case jwxtSystem
+    case credit
+    case dormPower
+    case lexSettings
 
     var id: String {
         switch self {
@@ -22,13 +21,12 @@ enum HubSheet: Identifiable {
         case .guides: return "guides"
         case .jwxtLogin: return "jwxtLogin"
         case .jwxtTool(let t): return "jwxtTool-\(t)"
-        case .lexSettings: return "lexSettings"
+        case .jwxtGrades: return "jwxtGrades"
+        case .jwxtExams: return "jwxtExams"
         case .zhiyuanhui: return "zhiyuanhui"
-        case .sportworld: return "sportworld"
-        case .huixin: return "huixin"
-        case .pangguai: return "pangguai"
-        case .library: return "library"
-        case .jwxtSystem: return "jwxtSystem"
+        case .credit: return "credit"
+        case .dormPower: return "dormPower"
+        case .lexSettings: return "lexSettings"
         }
     }
 }
@@ -37,22 +35,27 @@ struct HubSheetView: View {
     let sheet: HubSheet
     @EnvironmentObject var store: PlanStore
     @EnvironmentObject var router: HubRouter
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        Group {
         switch sheet {
         case .qizhi: QizhiHomeView()
         case .express: ExpressView()
         case .guides: GuidesView()
         case .jwxtLogin: JwxtLoginView()
         case .jwxtTool(let title): JwxtToolView(title: title)
-        case .lexSettings: LexiaotongSettingsView()
+        case .jwxtGrades: JwxtDataView(mode: .grades)
+        case .jwxtExams: JwxtDataView(mode: .exams)
         case .zhiyuanhui: ZhiyuanhuiView()
-        case .sportworld: SportWorldView()
-        case .huixin: HuiXinView()
-        case .pangguai: PangguaiView()
-        case .library: LibraryView()
-        case .jwxtSystem: JwxtSystemView()
+        case .credit: CreditView()
+        case .dormPower: DormPowerView()
+        case .lexSettings: LexiaotongSettingsView()
         }
+        }
+        .onAppear { applyHubBarAppearanceDeferred(hubBarPalette(store.plan.theme)) }
+        .onChange(of: scheme) { _ in applyHubBarAppearanceDeferred(hubBarPalette(store.plan.theme)) }
+        .onChange(of: store.plan.theme) { _ in applyHubBarAppearanceDeferred(hubBarPalette(store.plan.theme)) }
     }
 }
 
@@ -98,21 +101,28 @@ final class HubRouter: ObservableObject {
         case "生活": tab = 2
         case "我的": tab = 3
         case "趣智校园": sheet = .qizhi
-        case "志愿汇": sheet = .zhiyuanhui
-        case "运动世界": sheet = .sportworld
-        case "慧新易校": sheet = .huixin
-        case "胖乖生活": sheet = .pangguai
-        case "图书馆预约": sheet = .library
         case "快递取件", "快递取件码": sheet = .express
         case "必备指南": sheet = .guides
-        case "教务系统": sheet = .jwxtSystem
-        case "网上办事大厅": sheet = .jwxtTool("网上办事大厅")
+        case "教务系统": sheet = .jwxtLogin
+        case "网上办事大厅":
+            if let url = URL(string: "https://ehall.fjjxu.edu.cn/new/index.html") { UIApplication.shared.open(url) }
         case "学校官网": sheet = .jwxtTool("学校官网")
+        case "成绩查询": sheet = .jwxtGrades
+        case "考试安排": sheet = .jwxtExams
+        case "志愿汇": sheet = .zhiyuanhui
+        case "查看学分": sheet = .credit
+        case "宿舍电量查询": sheet = .dormPower
+        case "智子校园": showToast(LifeLinks.openInWechatWeb(LifeLinks.ZHIZI))
         case "乐校通": showToast(LifeLinks.jumpLexiaotong())
         case "乐校通设置": sheet = .lexSettings
+        case "宿舍购电":
+            let ok = LifeLinks.openWechatApp()
+            showToast(ok ? "购电入口：公众号->福建江夏学院->服务->智慧服务大厅->宿舍购电" : "未检测到微信，请先安装微信")
         case "故障报修":
             let ok = LifeLinks.openWechatApp()
-            showToast(ok ? "报修入口：公众号->湖北理工学院->服务->智慧服务大厅->在线报修" : "未检测到微信，请先安装微信")
+            showToast(ok ? "报修入口：公众号->福建江夏学院->服务->智慧服务大厅->在线报修" : "未检测到微信，请先安装微信")
+        case "第二课堂": showToast(LifeLinks.openInWechatWeb(LifeLinks.DEKT))
+        case "学生缴费": showToast(LifeLinks.openInWechatWeb(LifeLinks.PAYMENT))
         default: tab = 2
         }
     }
@@ -125,6 +135,8 @@ struct SectionHeader: View {
     var action: String? = nil
     var onAction: (() -> Void)? = nil
     let palette: HubPalette
+    var trailing: String? = nil
+    var onTrailing: (() -> Void)? = nil
 
     var body: some View {
         HStack {
@@ -137,6 +149,13 @@ struct SectionHeader: View {
                     Text(action).font(.system(size: 12))
                 }
                 .foregroundColor(palette.accent)
+            }
+            if let trailing = trailing, let onTrailing = onTrailing {
+                Button(action: onTrailing) {
+                    Text(trailing).font(.system(size: 12))
+                }
+                .foregroundColor(palette.accent)
+                .padding(.leading, 8)
             }
         }
         .padding(.bottom, 10)

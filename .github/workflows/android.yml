@@ -27,7 +27,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           ls "$SDK/platforms" 2>/dev/null || true
 
-      - name: Unit tests + assemble release
+      - name: Unit tests + assemble
         run: |
           cd android
           chmod +x gradlew
@@ -37,10 +37,10 @@ jobs:
         run: |
           cd android
           VER=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)"/\1/')
-          cp app/build/outputs/apk/release/app-release.apk "HBPUHub-${VER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "JiangxiaHub-${VER}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: android/HBPUHub-*.apk
+          path: android/JiangxiaHub-*.apk
           retention-days: 14

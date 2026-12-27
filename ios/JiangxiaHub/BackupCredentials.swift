@@ -10,7 +10,7 @@ enum BackupCredentials {
         let store = WKWebsiteDataStore.default().httpCookieStore
         store.getAllCookies { cookies in
             var out: [[String: Any]] = []
-            for c in cookies where c.domain.contains("hbpu.edu.cn") {
+            for c in cookies where c.domain.contains("fjjxu.edu.cn") {
                 let host = c.domain.hasPrefix(".") ? String(c.domain.dropFirst()) : c.domain
                 let path = c.path.isEmpty ? "/" : c.path
                 var e: [String: Any] = [

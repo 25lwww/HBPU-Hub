@@ -40,7 +40,7 @@ struct SponsorView: View {
             set: { if !$0 { imageName = nil } }
         )) {
             ZStack {
-                Color.black.ignoresSafeArea()
+                palette.bg.ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { imageName = nil }
                 if let name = imageName, let ui = UIImage(named: name) {

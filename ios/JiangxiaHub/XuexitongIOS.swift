@@ -25,7 +25,7 @@ final class XtStoreIOS: ObservableObject {
     private let key = "xuexitong_local_ios"
 
     private func cryptoKey() -> SymmetricKey {
-        let tag = "edu.hbpu.hub.xt.key"
+        let tag = "edu.fjjxu.hub.xt.key"
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: tag, kSecReturnData as String: true]
         var out: CFTypeRef?
         if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data { return SymmetricKey(data: d) }

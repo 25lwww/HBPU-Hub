@@ -105,7 +105,7 @@ enum ReminderPlanner {
 final class ReminderCenter {
     static let shared = ReminderCenter()
     private let center = UNUserNotificationCenter.current()
-    private let queue = DispatchQueue(label: "edu.hbpu.hub.reminders")
+    private let queue = DispatchQueue(label: "edu.fjjxu.hub.reminders")
 
     func requestAuthorization(_ completion: @escaping (Bool) -> Void) {
         center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
@@ -154,7 +154,7 @@ private final class BackgroundTaskLatch {
 }
 
 enum HubBackground {
-    static let refreshID = "edu.hbpu.hub.refresh"
+    static let refreshID = "edu.fjjxu.hub.refresh"
 
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: refreshID, using: nil) { task in
@@ -173,6 +173,7 @@ enum HubBackground {
                     t.setTaskCompleted(success: true)
                 }
             }
+            DormPowerIOS.runIfDue(force: false)
             JwxtSyncIOS.runIfDue(force: false) { _ in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { finish() }
             }
@@ -182,7 +183,9 @@ enum HubBackground {
 
     static func scheduleNextRefresh() {
         let req = BGAppRefreshTaskRequest(identifier: refreshID)
-        req.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 60 * 60)
+        var hours = 6.0
+        if DormPowerStoreIOS.enabled { hours = min(hours, Double(DormPowerStoreIOS.intervalHours)) }
+        req.earliestBeginDate = Date(timeIntervalSinceNow: hours * 3600)
         try? BGTaskScheduler.shared.submit(req)
     }
 }

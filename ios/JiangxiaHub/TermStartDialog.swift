@@ -14,7 +14,7 @@ struct TermStartDialogView: View {
         self.palette = palette
         self.onApply = onApply
         self.onDismiss = onDismiss
-        let initial = HubDate.today
+        let initial = HubDate.parse(term.start) ?? HubDate.today
         _selected = State(initialValue: initial)
         _monthStart = State(initialValue: HubDate.monthStart(initial))
     }
@@ -52,7 +52,7 @@ struct TermStartDialogView: View {
             Text("设定开学日期")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundColor(palette.fg)
-            Text("一般为2月22日或8月31日，具体以学校校历为准")
+            Text("一般为2月22日或9月2日，具体以学校校历为准")
                 .font(.system(size: 12))
                 .foregroundColor(.gray)
             Text(weekText)

@@ -60,7 +60,7 @@ enum QzBleFlow {
         return out
     }
 
-    static func open(baseSession: QzSession, session: QzSession, device: QzWaterDevice, peripheralId: UUID, scope: String) -> QzBleOpenResult {
+    static func open(session: QzSession, device: QzWaterDevice, peripheralId: UUID) -> QzBleOpenResult {
         let ledgerMac = device.ledgerMac
         let ble = QzBLE()
         switch ble.connect(identifier: peripheralId) {
@@ -89,7 +89,7 @@ enum QzBleFlow {
                 return .failed("账单已结清，设备清理未确认（\(outcome.message)），请靠近后重试")
             }
             ble.disconnect()
-            return .failed("上笔账单已结清，请重新点一次「\(device.startLabel)」")
+            return .failed("上笔账单已结清，请重新点一次「开始用水」")
         }
         if state.state != 0 {
             ble.disconnect()
@@ -124,7 +124,7 @@ enum QzBleFlow {
                                       proto: state.protocolType, random: state.randomNumber,
                                       consumeDate: rate.consumeDate, orderNo: rate.orderNo,
                                       peripheralId: peripheralId.uuidString)
-        QizhiStore.saveBleSession(baseSession, scope: scope, session: newSession, startedAt: Date().timeIntervalSince1970 * 1000)
+        QizhiStore.saveBleSession(session, session: newSession, startedAt: Date().timeIntervalSince1970 * 1000)
         return .opened(newSession)
     }
 
@@ -214,7 +214,7 @@ enum QzBleFlow {
         return SettleOutcome(uploaded: true, cleared: cleared, message: cleared ? detail : detail + "，\(upInfo)")
     }
 
-    static func close(baseSession: QzSession, session: QzSession, bleSession s: QzBleSession, scope: String) -> QzBleCloseResult {
+    static func close(session: QzSession, bleSession s: QzBleSession) -> QzBleCloseResult {
         guard let pid = UUID(uuidString: s.peripheralId) else {
             return .failed("缺少蓝牙设备标识，请重新扫描")
         }
@@ -263,7 +263,7 @@ enum QzBleFlow {
         }
         if state.state == 0 {
             ble.disconnect()
-            QizhiStore.clearBleSession(baseSession, scope: scope)
+            QizhiStore.clearBleSession(session)
             return .closed(nil)
         }
         // ④ 采集 → 上传 → 写回
@@ -299,7 +299,7 @@ enum QzBleFlow {
         let (cleared, rawDetail) = confirmCleanup(ble: ble, back: back, peripheralId: pid)
         let cleanupDetail = cleared ? rawDetail : rawDetail + "，上传码\(upload.code)，clData长度\(clData.count)"
         ble.disconnect()
-        QizhiStore.clearBleSession(baseSession, scope: scope)
+        QizhiStore.clearBleSession(session)
         if !cleared { return .settledPending("账单已结清，但设备清理未确认（\(cleanupDetail)），请靠近设备再点一次") }
         return .closed(upload)
     }
@@ -308,57 +308,41 @@ enum QzBleFlow {
 /// 订单监视（对应 Android 的 QizhiWatchService；iOS 无前台服务，改为 App 存活期间的定时复核 + 本地通知）
 final class QzWatcher {
     static let shared = QzWatcher()
-    private let queue = DispatchQueue(label: "edu.hbpu.hub.qizhi.watch")
+    private let queue = DispatchQueue(label: "edu.fjjxu.hub.qizhi.watch")
     private var token = 0
-    private let scopes = ["shower", "drinking"]
 
     func start(session: QzSession) {
+        guard QizhiStore.activeOrder(session) != nil else { return }
         token += 1
         let my = token
-        guard scopes.contains(where: { QizhiStore.activeOrder(session, scope: $0) != nil }) else { return }
-        for scope in scopes where QizhiStore.activeOrder(session, scope: scope) != nil {
-            queue.async { [weak self] in self?.loop(session: session, scope: scope, my: my) }
-        }
+        queue.async { [weak self] in self?.loop(session: session, my: my) }
     }
 
     func stop() { token += 1 }
 
     private func alive(_ my: Int) -> Bool { my == token }
 
-    private func requestSession(base: QzSession, projectId: String, accountId: String) -> QzSession? {
-        if projectId.isEmpty || projectId == base.projectId { return base }
-        if accountId.isEmpty { return nil }
-        return base.forProject(projectId, accountId: accountId)
-    }
-
-    private func loop(session: QzSession, scope: String, my: Int) {
+    private func loop(session: QzSession, my: Int) {
         while alive(my) {
-            guard let order = QizhiStore.activeOrder(session, scope: scope) else { return }
-            let sn = QizhiAPI.str(order["sn"])
-            let orderNo = QizhiAPI.str(order["order"])
+            guard let order = QizhiStore.activeOrder(session) else { return }
+            let sn = (order["sn"] as? String) ?? ""
+            let orderNo = (order["order"] as? String) ?? ""
+            let startedAt = (order["started"] as? Double) ?? 0
             let autoEnd = (order["autoEnd"] as? Double) ?? 0
             let now = Date().timeIntervalSince1970 * 1000
-            let projectId = QizhiAPI.str(order["projectId"])
-            let accountId = QizhiAPI.str(order["accountId"])
-            guard let request = requestSession(base: session, projectId: projectId, accountId: accountId) else {
-                notify("设备所属项目账户缺失，请打开应用刷新设备")
-                Thread.sleep(forTimeInterval: 15)
-                continue
-            }
-            let ble = QizhiStore.bleSession(session, scope: scope)
+            let ble = QizhiStore.bleSession(session)
             if let ble = ble, ble.sn == sn {
-                let bleRequest = requestSession(base: session, projectId: ble.projectId, accountId: ble.accountId) ?? request
                 if autoEnd > 0 && now >= autoEnd {
-                    let result = QzBleFlow.close(baseSession: session, session: bleRequest, bleSession: ble, scope: scope)
+                    let result = QzBleFlow.close(session: session, bleSession: ble)
                     switch result {
                     case .closed:
-                        QizhiStore.clearOrder(session, scope: scope)
-                        QizhiStore.clearBleSession(session, scope: scope)
+                        QizhiStore.clearOrder(session)
+                        QizhiStore.clearBleSession(session)
                         notify("蓝牙倒计时结束，已关阀并结算")
                         return
                     case .settledPending(let m):
-                        QizhiStore.clearOrder(session, scope: scope)
-                        QizhiStore.clearBleSession(session, scope: scope)
+                        QizhiStore.clearOrder(session)
+                        QizhiStore.clearBleSession(session)
                         notify("蓝牙倒计时结束：\(m)")
                         return
                     case .pending(let m), .failed(let m):
@@ -368,16 +352,17 @@ final class QzWatcher {
                     continue
                 }
                 let wait = autoEnd > 0 ? min(max((autoEnd - now) / 1000, 1), 15) : 15
+                _ = startedAt
                 Thread.sleep(forTimeInterval: wait)
                 continue
             }
             if autoEnd > 0 && now >= autoEnd {
-                let result = QizhiAPI.queryUsing(request, sn: sn)
+                let result = QizhiAPI.queryUsing(session, sn: sn)
                 if result.apiOk && result.isOwner && result.orderNo == orderNo {
-                    let close = QizhiAPI.stop(request, sn: sn, order: result.orderNo)
+                    let close = QizhiAPI.stop(session, sn: sn, order: result.orderNo)
                     if close.ok {
-                        if confirmIdle(request: request, sn: sn, orderNo: orderNo) {
-                            QizhiStore.clearOrder(session, scope: scope)
+                        if confirmIdle(session: session, sn: sn, orderNo: orderNo) {
+                            QizhiStore.clearOrder(session)
                             notify("倒计时结束，已确认关水")
                             return
                         }
@@ -386,7 +371,7 @@ final class QzWatcher {
                         notify("倒计时结束，关水请求未确认；请立即检查设备")
                     }
                 } else if result.apiOk && result.orderNo.isEmpty {
-                    QizhiStore.clearOrder(session, scope: scope)
+                    QizhiStore.clearOrder(session)
                     notify("设备报告空闲")
                     return
                 } else {
@@ -395,10 +380,10 @@ final class QzWatcher {
                 Thread.sleep(forTimeInterval: 15)
                 continue
             }
-            let check = QizhiAPI.queryUsing(request, sn: sn)
+            let check = QizhiAPI.queryUsing(session, sn: sn)
             if check.apiOk {
                 if check.orderNo.isEmpty {
-                    QizhiStore.clearOrder(session, scope: scope)
+                    QizhiStore.clearOrder(session)
                     notify("设备已报告空闲")
                     return
                 }
@@ -413,10 +398,10 @@ final class QzWatcher {
         }
     }
 
-    private func confirmIdle(request: QzSession, sn: String, orderNo: String) -> Bool {
+    private func confirmIdle(session: QzSession, sn: String, orderNo: String) -> Bool {
         for _ in 0..<6 {
             Thread.sleep(forTimeInterval: 1.5)
-            let r = QizhiAPI.queryUsing(request, sn: sn)
+            let r = QizhiAPI.queryUsing(session, sn: sn)
             if r.apiOk && (r.orderNo.isEmpty || r.orderNo != orderNo) { return true }
         }
         return false
@@ -424,7 +409,7 @@ final class QzWatcher {
 
     private func notify(_ text: String) {
         let content = UNMutableNotificationContent()
-        content.title = "湖理校园通 · 趣智校园"
+        content.title = "江夏校园通 · 趣智校园"
         content.body = text
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)

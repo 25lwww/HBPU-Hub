@@ -88,7 +88,7 @@ enum ZhiyuanhuiAPI {
 
     // MARK: - 会话存储
 
-    private static let keychainService = "edu.hbpu.hub.zyh"
+    private static let keychainService = "edu.fjjxu.hub.zyh"
     private static let keychainAccount = "session"
     private static let fallbackKey = "zyh.session.fallback"
 
@@ -152,13 +152,18 @@ enum ZhiyuanhuiAPI {
         guard let url = URL(string: urlString) else { throw ZyhApiError(message: "接口地址无效", sessionExpired: false) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.timeoutInterval = 20
+        req.timeoutInterval = 10
         req.httpBody = form(fields).data(using: .utf8)
+        req.setValue("close", forHTTPHeaderField: "Connection")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let sem = DispatchSemaphore(value: 0)
         var result: Resp?
         var failure: Error?
-        URLSession.shared.dataTask(with: req) { data, response, error in
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
+        let session = URLSession(configuration: config)
+        session.dataTask(with: req) { data, response, error in
             defer { sem.signal() }
             if let error = error { failure = error; return }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -172,6 +177,7 @@ enum ZhiyuanhuiAPI {
             result = Resp(status: status, headers: hdr, json: json)
         }.resume()
         sem.wait()
+        session.finishTasksAndInvalidate()
         if let failure = failure { throw ZyhApiError(message: "网络异常：\(failure.localizedDescription)", sessionExpired: false) }
         guard let r = result else { throw ZyhApiError(message: "网络无响应", sessionExpired: false) }
         return r

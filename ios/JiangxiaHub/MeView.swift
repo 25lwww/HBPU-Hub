@@ -45,13 +45,26 @@ struct SettingRow: View {
     }
 }
 
+private enum TermAction: Identifiable {
+    case clear(Term)
+    case delete(Term)
+    var id: String {
+        switch self {
+        case .clear(let t): return "clear|\(t.title)"
+        case .delete(let t): return "delete|\(t.title)"
+        }
+    }
+    var term: Term {
+        switch self { case .clear(let t), .delete(let t): return t }
+    }
+}
+
 struct MeView: View {
     @EnvironmentObject var store: PlanStore
     @EnvironmentObject var router: HubRouter
     @Environment(\.colorScheme) private var scheme
 
-    @State private var pendingDelete: Term?
-    @State private var pendingClear: Term?
+    @State private var pendingTermAction: TermAction?
     @State private var authStatus: UNAuthorizationStatus = .notDetermined
     @State private var pendingCount = 0
     @State private var coverage: Date?
@@ -167,14 +180,13 @@ struct MeView: View {
                             .font(.system(size: 12))
                             .foregroundColor(palette.accent)
                             if !t.lessons.isEmpty {
-                                Button("清空") { pendingClear = t }
+                                Button("清空") { pendingTermAction = .clear(t) }
                                     .font(.system(size: 12))
                                     .foregroundColor(palette.accent)
                             } else {
-                                Button("删除") { pendingDelete = t }
+                                Button("删除") { pendingTermAction = .delete(t) }
                                     .font(.system(size: 12))
                                     .foregroundColor(palette.accent)
-                                    .disabled(plan.terms.count <= 1 || plan.activeTerm == t.title)
                             }
                         }
                     }
@@ -201,7 +213,7 @@ struct MeView: View {
                 .buttonStyle(PlainButtonStyle())
 
                 Button(action: {
-                    let subject = "湖理校园通反馈与建议".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                    let subject = "江夏校园通反馈与建议".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                     if let url = URL(string: "mailto:erwuliang@qq.com?subject=\(subject)"), UIApplication.shared.canOpenURL(url) {
                         UIApplication.shared.open(url)
                     } else {
@@ -229,11 +241,6 @@ struct MeView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
 
-                Button("教务登录与导入") { router.sheet = .jwxtLogin }
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(palette.accent)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 12)
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
@@ -248,17 +255,20 @@ struct MeView: View {
         .sheet(isPresented: $showSponsor) {
             SponsorView().environmentObject(store)
         }
-        .alert(item: $pendingDelete) { t in
-            Alert(title: Text("删除学期"),
-                  message: Text("确定删除「\(t.title)」吗？"),
-                  primaryButton: .destructive(Text("删除")) { deleteTerm(t) },
-                  secondaryButton: .cancel(Text("取消")))
-        }
-        .alert(item: $pendingClear) { t in
-            Alert(title: Text("清空学期课程"),
-                  message: Text("确定清空「\(t.title)」的 \(t.lessons.count) 门课程吗？清空后课程为 0 时可再删除。"),
-                  primaryButton: .destructive(Text("清空")) { clearTerm(t) },
-                  secondaryButton: .cancel(Text("取消")))
+        .alert(item: $pendingTermAction) { action in
+            let t = action.term
+            switch action {
+            case .delete:
+                return Alert(title: Text("删除学期"),
+                             message: Text("确定删除「\(t.title)」吗？"),
+                             primaryButton: .destructive(Text("删除")) { deleteTerm(t) },
+                             secondaryButton: .cancel(Text("取消")))
+            case .clear:
+                return Alert(title: Text("清空学期课程"),
+                             message: Text("确定清空「\(t.title)」的 \(t.lessons.count) 门课程吗？清空后课程为 0 时可再删除。"),
+                             primaryButton: .destructive(Text("清空")) { clearTerm(t) },
+                             secondaryButton: .cancel(Text("取消")))
+            }
         }
     }
 
@@ -334,7 +344,7 @@ struct MeView: View {
         while store.plan.terms.contains(where: { $0.title == "新学期\(n)" }) { n += 1 }
         let title = "新学期\(n)"
         store.update { p in
-            p.terms.append(Term(title: title, start: HubDate.string(HubDate.today)))
+            p.terms.append(Term(title: title, start: HubDate.string(HubDate.monday(Date()))))
             p.activeTerm = title
         }
     }
@@ -347,14 +357,19 @@ struct MeView: View {
             }
         }
         router.showUndo("已清空「\(t.title)」的 \(t.lessons.count) 门课程") { store.replace(backup) }
-        pendingClear = nil
+        pendingTermAction = nil
     }
 
     private func deleteTerm(_ t: Term) {
-        guard t.lessons.isEmpty, t.title != store.plan.activeTerm else { pendingDelete = nil; return }
+        guard t.lessons.isEmpty else { pendingTermAction = nil; return }
         store.update { p in
+            let wasActive = p.activeTerm == t.title
             p.terms.removeAll { $0.title == t.title }
+            if p.terms.isEmpty { p.terms = [Term()] }
+            if wasActive || p.activeTerm.isEmpty || !p.terms.contains(where: { $0.title == p.activeTerm }) {
+                p.activeTerm = p.terms.first?.title ?? ""
+            }
         }
-        pendingDelete = nil
+        pendingTermAction = nil
     }
 }

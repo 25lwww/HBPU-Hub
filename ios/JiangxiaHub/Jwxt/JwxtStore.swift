@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum JwxtStore {
-    private static let service = "edu.hbpu.hub.jwxt"
+    private static let service = "edu.fjjxu.hub.jwxt"
     private static let accountKey = "credentials"
 
     private static var baseQuery: [String: Any] {

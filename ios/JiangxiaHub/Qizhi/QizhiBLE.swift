@@ -18,7 +18,7 @@ final class QzBLE: NSObject {
     static let cmdCollect: UInt8 = 0x85
     static let cmdWriteBack: UInt8 = 0x86
 
-    private let queue = DispatchQueue(label: "edu.hbpu.hub.qizhi.ble")
+    private let queue = DispatchQueue(label: "edu.fjjxu.hub.qizhi.ble")
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
     private var writeChar: CBCharacteristic?

@@ -14,7 +14,7 @@ final class PickupPlatformsIOS {
     let taobao = TBTaobaoAdapter()
     let pdd = PDDAdapter()
     let sf = SFAdapter()
-    private let keyTag = "edu.hbpu.hub.pickup.accounts.key"
+    private let keyTag = "edu.fjjxu.hub.pickup.accounts.key"
 
     private func key() -> SymmetricKey {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: keyTag, kSecReturnData as String: true]

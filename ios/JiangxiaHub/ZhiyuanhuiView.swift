@@ -456,6 +456,19 @@ struct ZhiyuanhuiView: View {
         }
     }
 
+    private func loadProfileWithRetry(_ s: ZyhSession) throws -> ZyhProfile {
+        var lastError: Error?
+        for attempt in 0..<3 {
+            do { return try ZhiyuanhuiAPI.profile(s) }
+            catch {
+                if let e = error as? ZyhApiError, e.sessionExpired { throw error }
+                lastError = error
+                if attempt < 2 { Thread.sleep(forTimeInterval: 0.45 * Double(attempt + 1)) }
+            }
+        }
+        throw lastError ?? ZyhApiError(message: "加载失败", sessionExpired: false)
+    }
+
     private func reloadAll(showMessage: Bool = true) {
         guard let s = session, !preview else { return }
         busy = true
@@ -463,7 +476,7 @@ struct ZhiyuanhuiView: View {
         let locSnapshot = location
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let prof = try ZhiyuanhuiAPI.profile(s)
+                let prof = try self.loadProfileWithRetry(s)
                 let st = try? ZhiyuanhuiAPI.signState(s)
                 var detail: ZyhSignActivity?
                 if let st = st, st.operation == "sign_out", !st.cardActivityId.isEmpty {

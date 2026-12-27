@@ -91,7 +91,7 @@ struct CourseEditorView: View {
                 Section(header: Text("课程颜色（新课程默认柔和彩色）")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            ForEach(0..<11, id: \.self) { i in
+                            ForEach(0..<13, id: \.self) { i in
                                 Button(action: { color = i }) {
                                     Text(colorNames[i])
                                         .font(.system(size: 12))

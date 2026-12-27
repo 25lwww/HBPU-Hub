@@ -13,7 +13,7 @@ enum BackupError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .shortPassword: return "备份密码至少8位"
-        case .badFile: return "不是湖理校园通备份文件"
+        case .badFile: return "不是江夏校园通备份文件"
         case .badVersion: return "备份文件版本过新，请更新应用"
         case .decryptFailed: return "密码错误或文件损坏"
         }
@@ -99,7 +99,7 @@ enum BackupCrypto {
         cipher.append(sealed.ciphertext)
         cipher.append(sealed.tag)
         let root: [String: Any] = [
-            "app": "hbpu-hub",
+            "app": "jiangxia-hub",
             "format": "jxhub-backup",
             "version": 1,
             "exportedAt": Int(Date().timeIntervalSince1970 * 1000),
@@ -171,7 +171,7 @@ struct BackupPanel: View {
     @Environment(\.colorScheme) private var scheme
 
     @State private var sheet: BackupSheet?
-    @State private var parts: Set<String> = ["schedule", "settings", "qizhi"]
+    @State private var parts: Set<String> = ["schedule", "settings", "qizhi", "dormpower", "zhiyuanhui", "jwxtsync"]
     @State private var exportPwd = ""
     @State private var importPwd = ""
     @State private var importData: Data?
@@ -349,6 +349,9 @@ struct BackupPanel: View {
                         applyCredentials(payload)
                         applyPickupPayload(payload, overwrite: false)
                         applyXuexitongPayload(payload, overwrite: false)
+                        applyZhiyuanhuiPayload(payload)
+                        applyDormPowerPayload(payload, overwrite: false)
+                        applyJwxtSyncPayload(payload)
                         applyQizhiFavorites(payload, overwrite: false)
                         sheet = nil
                         message = "导入完成（合并）"
@@ -360,6 +363,9 @@ struct BackupPanel: View {
                         applyCredentials(payload)
                         applyPickupPayload(payload, overwrite: true)
                         applyXuexitongPayload(payload, overwrite: true)
+                        applyZhiyuanhuiPayload(payload)
+                        applyDormPowerPayload(payload, overwrite: true)
+                        applyJwxtSyncPayload(payload)
                         applyQizhiFavorites(payload, overwrite: true)
                         sheet = nil
                         message = "导入完成（覆盖）"
@@ -400,14 +406,14 @@ struct BackupPanel: View {
             }
             let data = try BackupCrypto.exportEnvelope(payload: payload, password: exportPwd, sections: Array(plannedParts))
             let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmm"
-            let name = "hbpu-hub-backup-\(f.string(from: Date())).json"
+            let name = "jiangxia-hub-backup-\(f.string(from: Date())).json"
             // 直接写入 App 的 Documents 目录（已在 Info.plist 开启 UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace）：
             // 不经过任何系统文件选择器的模态呈现，避免与 SwiftUI sheet 冲突导致闪退。
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             let url = dir.appendingPathComponent(name)
             try data.write(to: url, options: .atomic)
             sheet = nil
-            message = "导出成功（\(partsSummary(plannedParts))）：\(name) 已保存到「文件」App → 我的 iPhone → 湖理校园通"
+            message = "导出成功（\(partsSummary(plannedParts))）：\(name) 已保存到「文件」App → 我的 iPhone → 江夏校园通"
         } catch {
             message = error.localizedDescription
         }
@@ -464,6 +470,9 @@ private let backupParts: [(String, String, String)] = [
     ("qizhi", "趣智校园", "常用设备收藏"),
     ("pickup", "快递取件数据", "待取件码、备注、已取记录与保留天数（不含平台登录凭证）"),
     ("xuexitong", "学习通数据", "学习通通知/作业缓存、已读与归档记录（不含登录 Cookie）"),
+    ("zhiyuanhui", "志愿汇", "志愿汇登录会话"),
+    ("dormpower", "宿舍电量查询", "房间绑定、当前电量、历史曲线、定时查询与低电预警设置"),
+    ("jwxtsync", "课表定期更新", "自动更新开关、间隔与上次更新记录"),
     ("credentials", "账号与登录信息", "趣智校园登录会话、教务/统一身份认证等网页 Cookie、快递平台账号凭证、学习通登录 Cookie。极敏感，默认不勾选")
 ]
 
@@ -500,6 +509,17 @@ private func buildBackupPayload(_ plan: Plan, parts: Set<String>, webCookies: [[
     if parts.contains("xuexitong") {
         payload["xuexitongData"] = XtStoreIOS.shared.exportBackup()
     }
+    if parts.contains("zhiyuanhui") {
+        if let s = ZhiyuanhuiAPI.savedSession() {
+            payload["zhiyuanhuiSession"] = ["authorization": s.authorization, "userId": s.userId, "platformId": s.platformId, "username": s.username]
+        }
+    }
+    if parts.contains("dormpower") {
+        payload["dormpowerData"] = DormPowerStoreIOS.exportBackup()
+    }
+    if parts.contains("jwxtsync") {
+        payload["jwxtSyncData"] = JwxtSyncIOS.exportBackup()
+    }
     if parts.contains("credentials") {
         if let s = QizhiAPI.savedSession() {
             payload["qizhiSession"] = [
@@ -524,6 +544,25 @@ private func backupPayloadSummary(_ payload: [String: Any]) -> (Int, Int) {
 private func applyXuexitongPayload(_ payload: [String: Any], overwrite: Bool) {
     guard let data = payload["xuexitongData"] as? [String: Any] else { return }
     XtStoreIOS.shared.importBackup(data, overwrite: overwrite)
+}
+
+private func applyZhiyuanhuiPayload(_ payload: [String: Any]) {
+    guard let o = payload["zhiyuanhuiSession"] as? [String: Any],
+          let auth = o["authorization"] as? String, !auth.isEmpty,
+          let uid = o["userId"] as? String, !uid.isEmpty else { return }
+    _ = ZhiyuanhuiAPI.saveSession(ZyhSession(authorization: auth, userId: uid,
+                                             platformId: (o["platformId"] as? String) ?? "3",
+                                             username: (o["username"] as? String) ?? ""))
+}
+
+private func applyDormPowerPayload(_ payload: [String: Any], overwrite: Bool) {
+    guard let data = payload["dormpowerData"] as? [String: Any] else { return }
+    DormPowerStoreIOS.importBackup(data, overwrite: overwrite)
+}
+
+private func applyJwxtSyncPayload(_ payload: [String: Any]) {
+    guard let data = payload["jwxtSyncData"] as? [String: Any] else { return }
+    JwxtSyncIOS.importBackup(data)
 }
 
 private func applyPickupPayload(_ payload: [String: Any], overwrite: Bool) {

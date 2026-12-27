@@ -48,16 +48,18 @@ let hubCourseColors: [CourseColors] = [
     CourseColors(bg: Color(hex: 0xFFF8E8), fg: Color(hex: 0xF1D47D)),
     CourseColors(bg: Color(hex: 0xEDFAF0), fg: Color(hex: 0xA8E1AE)),
     CourseColors(bg: Color(hex: 0xFFF0F2), fg: Color(hex: 0xF1B8C6)),
-    CourseColors(bg: Color(hex: 0xFFF3E8), fg: Color(hex: 0xF2C2A0)),
+    CourseColors(bg: Color(hex: 0xFFEEDB), fg: Color(hex: 0xF5A14C)),
     CourseColors(bg: Color(hex: 0xEAF8F8), fg: Color(hex: 0xA5DDDA)),
     CourseColors(bg: Color(hex: 0xF4F6F8), fg: Color(hex: 0xC5D0DA)),
-    CourseColors(bg: Color(hex: 0xF2EEF9), fg: Color(hex: 0xCBB6E9)),
+    CourseColors(bg: Color(hex: 0xF6EBE2), fg: Color(hex: 0xB98562)),
     CourseColors(bg: Color(hex: 0xF1F6E8), fg: Color(hex: 0xC7DDA4)),
-    CourseColors(bg: Color(hex: 0xE8F1F6), fg: Color(hex: 0xA9C9DB))
+    CourseColors(bg: Color(hex: 0xFFE9EC), fg: Color(hex: 0xF28C9D)),
+    CourseColors(bg: Color(hex: 0xFFF1F5), fg: Color(hex: 0xE9A7C0)),
+    CourseColors(bg: Color(hex: 0xF3E8DF), fg: Color(hex: 0xA47B5D))
 ]
 
 func courseColor(_ i: Int) -> CourseColors {
-    hubCourseColors[((i % 11) + 11) % 11]
+    hubCourseColors[((i % hubCourseColors.count) + hubCourseColors.count) % hubCourseColors.count]
 }
 
 extension View {

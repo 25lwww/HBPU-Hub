@@ -8,13 +8,6 @@ struct QzSession: Codable, Equatable {
     var accountId: String
     var projectId: String
     var userName: String
-
-    func forProject(_ projectId: String, accountId: String) -> QzSession {
-        var next = self
-        next.projectId = projectId
-        next.accountId = accountId
-        return next
-    }
 }
 
 struct QzDeviceInfo {
@@ -28,9 +21,6 @@ struct QzDeviceInfo {
     let smallTypeId: Int
     let projectId: String
     let isBle: Bool?
-    var bigTypeName: String = ""
-    var smallTypeName: String = ""
-    var realMac: String = ""
 }
 
 struct QzApiResult {
@@ -52,13 +42,6 @@ struct QzBill {
     let date: String
     let money: String
     let description: String
-    var orderNo: String = ""
-    var deviceTypeName: String = ""
-    var deviceDescription: String = ""
-
-    var isDrinkingWater: Bool {
-        qzBillIsDrinkingWater(description: description, deviceTypeName: deviceTypeName, deviceDescription: deviceDescription)
-    }
 }
 
 struct QzBleRate {
@@ -84,7 +67,7 @@ enum QizhiAPI {
 
     // MARK: 会话存储（Keychain）
 
-    private static let keychainService = "edu.hbpu.hub.qizhi"
+    private static let keychainService = "edu.fjjxu.hub.qizhi"
     private static let keychainAccount = "session"
 
     private static let fallbackKey = "qz.session.fallback"
@@ -217,7 +200,7 @@ enum QizhiAPI {
         req.httpMethod = method
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("HBPUHub/0.3 iOS", forHTTPHeaderField: "User-Agent")
+        req.setValue("JiangxiaHub/0.3 iOS", forHTTPHeaderField: "User-Agent")
         if let pid = fields.first(where: { $0.0 == "projectId" })?.1, pid != "0" {
             req.setValue(pid, forHTTPHeaderField: "Config-Project")
             req.setValue(configKeys, forHTTPHeaderField: "Config-Keys")
@@ -308,34 +291,10 @@ enum QizhiAPI {
                                 withhold: str(d["withholdMoney"]),
                                 online: asInt(d["onlineStatusId"]),
                                 bigTypeId: asInt(d["bigTypeId"]),
-                smallTypeId: asInt(d["smallTypeId"]),
-                projectId: projStr.isEmpty ? s.projectId : projStr,
-                                isBle: isBle,
-                                bigTypeName: str(d["bigTypeName"]),
-                                smallTypeName: str(d["smallTypeName"]),
-                                realMac: str(d["realMac"]))
+                                smallTypeId: asInt(d["smallTypeId"]),
+                                projectId: projStr.isEmpty ? s.projectId : projStr,
+                                isBle: isBle)
         return (api, info)
-    }
-
-    /// 同一登录用户在各关联项目下的账户；不猜其他用户、无效 ID 或同项目多账户。
-    static func projectAccounts(_ s: QzSession) -> [String: String] {
-        let j = request(path: "/user/project/list", method: "GET", fields: authFields(s))
-        guard let raw = j["data"] as? [[String: Any]] else { return [s.projectId: s.accountId] }
-        var grouped: [String: [String: Bool]] = [:]
-        for item in raw {
-            let uid = str(item["userId"])
-            if !uid.isEmpty, uid != s.userId { continue }
-            let project = str(item["projectId"])
-            let account = str(item["accountId"])
-            guard let p = Int64(project), p > 0, let a = Int64(account), a > 0 else { continue }
-            grouped[project, default: [:]][account] = true
-        }
-        var out: [String: String] = [:]
-        for (project, accounts) in grouped where accounts.count == 1 {
-            out[project] = accounts.keys.first
-        }
-        out[s.projectId] = s.accountId
-        return out
     }
 
     static func currentOrder(_ s: QzSession, sn: String) -> QzApiResult {
@@ -403,9 +362,9 @@ enum QizhiAPI {
                             fields: bleAuthFields(s) + [("consumeDate", consumeDate), ("signature", signature)]))
     }
 
-    static func monthBills(_ s: QzSession, month: String, billRequestType: Int = 2) -> (QzApiResult, [QzBill]) {
+    static func monthBills(_ s: QzSession, month: String) -> (QzApiResult, [QzBill]) {
         let j = request(path: "/order/query/account/bill/list", method: "GET",
-                        fields: authFields(s) + [("month", month), ("billRequestType", String(billRequestType))])
+                        fields: authFields(s) + [("month", month), ("billRequestType", "2")])
         let api = parseResult(j)
         guard let raw = j["data"] as? [[String: Any]] else { return (api, []) }
         var rows: [QzBill] = []
@@ -414,10 +373,7 @@ enum QizhiAPI {
             rows.append(QzBill(orderId: str(b["orderId"]),
                                date: str(b["consumeDate"]),
                                money: str(b["consumeMoney"]),
-                               description: str(b["description"]),
-                               orderNo: str(b["orderNo"]),
-                               deviceTypeName: str(b["deviceTypeName"]),
-                               deviceDescription: str(b["deviceDescription"])))
+                               description: str(b["description"])))
         }
         return (api, rows)
     }

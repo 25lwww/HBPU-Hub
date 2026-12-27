@@ -4,13 +4,12 @@ import Foundation
 
 enum HubTimes {
     static let all: [String] = [
-        "08:00-08:45", "08:55-09:40", "10:10-10:55", "11:05-11:50",
-        "12:00-12:45", "12:55-13:40", "14:30-15:15", "15:25-16:10",
-        "16:40-17:25", "17:35-18:20", "18:30-19:15", "19:25-20:10",
-        "20:20-21:05"
+        "08:20-09:05", "09:15-10:00", "10:20-11:05", "11:15-12:00", "12:30-13:15",
+        "13:20-14:00", "14:10-14:55", "15:05-15:50", "16:00-16:45", "16:50-17:30",
+        "19:00-19:45", "19:50-20:30", "20:35-21:15"
     ]
     static let weekNames = ["一", "二", "三", "四", "五", "六", "日"]
-    static let colorNames = ["薰衣草", "雾蓝", "暖黄", "薄荷", "莓粉", "杏橙", "湖青", "雾灰", "藕紫", "青柠", "海盐"]
+    static let colorNames = ["薰衣草", "雾蓝", "暖黄", "薄荷", "莓粉", "杏橙", "湖青", "雾灰", "可可棕", "青柠", "珊瑚粉", "樱花粉", "榛果棕"]
 
     static func index(_ period: Int) -> Int { max(0, min(all.count - 1, period - 1)) }
 
@@ -22,7 +21,7 @@ enum HubTimes {
         all[index(period)].components(separatedBy: "-").last ?? all[index(period)]
     }
 
-    /// "08:00" -> 480
+    /// "08:20" -> 500
     static func minutes(_ hhmm: String) -> Int {
         let p = hhmm.components(separatedBy: ":")
         guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return 0 }
@@ -112,7 +111,9 @@ func courseTitleKey(_ name: String) -> String {
             t = String(t.dropFirst(3)).trimmingCharacters(in: .whitespacesAndNewlines)
         } else if t.hasPrefix("[调]") {
             t = String(t.dropFirst(3)).trimmingCharacters(in: .whitespacesAndNewlines)
-        } else { break }
+        } else {
+            break
+        }
     }
     return t
 }
@@ -228,7 +229,7 @@ struct Term: Codable, Equatable {
     var lessons: [Lesson]
 
     init(title: String = "当前学期",
-         start: String = HubDate.string(HubDate.today),
+         start: String = HubDate.string(HubDate.monday(Date())),
          count: Int = 25,
          lessons: [Lesson] = []) {
         self.title = title
@@ -242,7 +243,7 @@ struct Term: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? "当前学期"
-        start = try c.decodeIfPresent(String.self, forKey: .start) ?? HubDate.string(HubDate.today)
+        start = try c.decodeIfPresent(String.self, forKey: .start) ?? HubDate.string(HubDate.monday(Date()))
         count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 25
         lessons = try c.decodeIfPresent([Lesson].self, forKey: .lessons) ?? []
     }
@@ -311,7 +312,7 @@ struct Plan: Codable, Equatable {
     init(terms: [Term] = [Term()], activeTerm: String = "", enabled: Bool = true, strong: Bool = false,
          start: Bool = true, end: Bool = true, minutes: Int = 10, endMinutes: Int = 0, sound: Int = 0, weekend: Bool = true,
          theme: Int = 0, haptic: Bool = false, full: Bool = false, showOtherWeeks: Bool = false,
-         commonServices: [String] = ["趣智校园", "快递取件", "学校官网"],
+         commonServices: [String] = ["趣智校园", "快递取件", "乐校通", "宿舍电量查询"],
          homeGuides: [String] = ["map_1"], summary: Bool = true, summaryTime: String = "21:00") {
         self.terms = terms
         self.activeTerm = activeTerm
@@ -361,7 +362,7 @@ struct Plan: Codable, Equatable {
         haptic = try c.decodeIfPresent(Bool.self, forKey: .haptic) ?? false
         full = try c.decodeIfPresent(Bool.self, forKey: .full) ?? false
         showOtherWeeks = try c.decodeIfPresent(Bool.self, forKey: .showOtherWeeks) ?? false
-        commonServices = try c.decodeIfPresent([String].self, forKey: .commonServices) ?? ["趣智校园", "快递取件", "学校官网"]
+        commonServices = try c.decodeIfPresent([String].self, forKey: .commonServices) ?? ["趣智校园", "快递取件", "乐校通", "宿舍电量查询"]
         homeGuides = try c.decodeIfPresent([String].self, forKey: .homeGuides) ?? ["map_1"]
         summary = try c.decodeIfPresent(Bool.self, forKey: .summary) ?? true
         summaryTime = try c.decodeIfPresent(String.self, forKey: .summaryTime) ?? "21:00"

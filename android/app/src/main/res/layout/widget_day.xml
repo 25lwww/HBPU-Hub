@@ -15,7 +15,7 @@
             <ImageView android:id="@+id/down" android:layout_width="28dp" android:layout_height="28dp" android:padding="5dp" android:background="@drawable/widget_btn_bg" android:src="@drawable/ic_widget_down" android:contentDescription="下一页课程"/>
         </LinearLayout>
     </FrameLayout>
-    <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="4dp" android:background="@color/widget_divider" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:id="@+id/widget_divider" android:layout_marginTop="4dp" android:background="@color/widget_divider" />
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="0dp">
         <LinearLayout android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <LinearLayout android:id="@+id/row1_root" android:layout_width="match_parent" android:layout_height="46dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="2dp" android:paddingBottom="2dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:background="@drawable/widget_row_bg">

@@ -8,47 +8,25 @@ on:
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    runs-on: macos-15-intel
+  build:
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache XcodeGen
-        uses: actions/cache@v4
-        with:
-          path: ~/xcodegen-2.49.1
-          key: xcodegen-2.49.1-macos-intel
-
       - name: Setup XcodeGen
         run: |
-          if [ ! -x "$HOME/xcodegen-2.49.1/bin/xcodegen" ]; then
-            rm -rf "$HOME/xcodegen" "$HOME/xcodegen-2.49.1"
-            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
-            unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$HOME"
-            mv "$HOME/xcodegen" "$HOME/xcodegen-2.49.1"
-            chmod +x "$HOME/xcodegen-2.49.1/bin/xcodegen"
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           fi
-          echo "$HOME/xcodegen-2.49.1/bin" >> "$GITHUB_PATH"
-          "$HOME/xcodegen-2.49.1/bin/xcodegen" --version
+          xcodegen --version
 
       - name: Generate Xcode project
         run: |
           cd ios
           xcodegen generate
           ls -la
-
-      - name: Cache DerivedData
-        uses: actions/cache@v4
-        with:
-          path: ios/build/DerivedData
-          key: ios-dd-test-macos-intel-${{ github.sha }}
-          restore-keys: ios-dd-test-macos-intel-
 
       - name: Unit tests (simulator)
         run: |
@@ -60,43 +38,6 @@ jobs:
           xcodebuild test -project JiangxiaHub.xcodeproj -scheme JiangxiaHub \
             -destination "platform=iOS Simulator,name=$SIM" \
             -derivedDataPath build/DerivedData -quiet 2>&1 | tail -80
-
-  archive:
-    runs-on: macos-15-intel
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Cache XcodeGen
-        uses: actions/cache@v4
-        with:
-          path: ~/xcodegen-2.49.1
-          key: xcodegen-2.49.1-macos-intel
-
-      - name: Setup XcodeGen
-        run: |
-          if [ ! -x "$HOME/xcodegen-2.49.1/bin/xcodegen" ]; then
-            rm -rf "$HOME/xcodegen" "$HOME/xcodegen-2.49.1"
-            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
-            unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$HOME"
-            mv "$HOME/xcodegen" "$HOME/xcodegen-2.49.1"
-            chmod +x "$HOME/xcodegen-2.49.1/bin/xcodegen"
-          fi
-          echo "$HOME/xcodegen-2.49.1/bin" >> "$GITHUB_PATH"
-          "$HOME/xcodegen-2.49.1/bin/xcodegen" --version
-
-      - name: Generate Xcode project
-        run: |
-          cd ios
-          xcodegen generate
-          ls -la
-
-      - name: Cache DerivedData
-        uses: actions/cache@v4
-        with:
-          path: ios/build/DerivedData
-          key: ios-dd-archive-macos-intel-${{ github.sha }}
-          restore-keys: ios-dd-archive-macos-intel-
 
       - name: Archive (unsigned)
         run: |
@@ -115,12 +56,12 @@ jobs:
           ls -la "$APP" | head -20
           rm -rf build/Payload && mkdir -p build/Payload && cp -R "$APP" build/Payload/
           cd build
-          zip -qry "../HBPUHub-${VER}.ipa" Payload
+          zip -qry "../JiangxiaHub-${VER}.ipa" Payload
           cd ..
-          unzip -l "HBPUHub-${VER}.ipa" | head -20
+          unzip -l "JiangxiaHub-${VER}.ipa" | head -20
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: ios/HBPUHub-*.ipa
+          path: ios/JiangxiaHub-*.ipa
           retention-days: 14

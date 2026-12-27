@@ -15,7 +15,7 @@ struct PickupItemIOS: Codable, Identifiable, Equatable {
 enum PickupStoreIOS {
     private static let dataKey = "pickup_secure_ios"
     private static let retentionKey = "pickup_retention_days_ios"
-    private static let keyTag = "edu.hbpu.hub.pickup.key"
+    private static let keyTag = "edu.fjjxu.hub.pickup.key"
 
     static func retentionDays() -> Int { UserDefaults.standard.object(forKey: retentionKey) as? Int ?? 7 }
     static func setRetentionDays(_ d: Int) { UserDefaults.standard.set(max(1, min(365, d)), forKey: retentionKey) }
