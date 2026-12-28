@@ -93,6 +93,7 @@ object AppMeta {
     Surface(shape=RoundedCornerShape(21.dp),color=surface){
         Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("声明与隐私边界",fontWeight=FontWeight.Bold,color=fg)
+            Text("本应用仅供学习交流、技术研究与个人非商业使用，不得用于商业用途或任何违法违规场景；请在下载后 24 小时内自行删除。软件按“现状”提供，使用者应自行确认所在学校及相关服务的使用规则，因使用或改作本应用产生的风险由使用者自行承担。",fontSize=12.sp,color=secondary,lineHeight=18.sp)
             Text("本软件非湖北理工学院官方作品，仅由个人开发与维护，与学校官方及校内任何机构不存在隶属、合作、授权或赞助关系；软件中出现的学校名称、系统入口仅用于说明兼容对象，相关校园系统的知识产权归其权利人所有。",fontSize=12.sp,color=secondary,lineHeight=18.sp)
             Text("安全与本地化：课表导入通过应用内置网页直接访问学校教务系统，不在第三方服务器中继或保存账号密码；课表、提醒、偏好及备份数据均保存在手机本地，APP 不进行云端上传，备份与恢复只通过本地文件完成。账号、密码、验证码等敏感信息不会写入日志。",fontSize=12.sp,color=secondary,lineHeight=18.sp)
             Text("透明开源：本应用以 Apache-2.0 许可开源，源代码及第三方开源项目的许可信息见项目仓库与 NOTICE 文件。更新检查仅在你主动操作或应用启动时访问 GitHub Releases；趣智校园、快递、缴费、教务等第三方功能仅在你主动点击后与对应服务通信。",fontSize=12.sp,color=secondary,lineHeight=18.sp)

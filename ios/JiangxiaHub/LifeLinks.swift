@@ -88,6 +88,24 @@ enum LexiaotongPrefs {
         set { UserDefaults.standard.set(newValue, forKey: hintKey) }
     }
 
+    private static let tokenKey = "lex_token"
+    private static let phoneKey = "lex_phone"
+    private static let schoolKey = "lex_school_id"
+    private static let investorKey = "lex_investor_id"
+    private static let walletKey = "lex_wallet_key"
+
+    static var accountToken: String { UserDefaults.standard.string(forKey: tokenKey) ?? "" }
+    static var accountPhone: String { UserDefaults.standard.string(forKey: phoneKey) ?? "" }
+    static var schoolId: String { UserDefaults.standard.string(forKey: schoolKey) ?? "" }
+    static var investorId: String { UserDefaults.standard.string(forKey: investorKey) ?? "" }
+    static var walletKey: String { UserDefaults.standard.string(forKey: walletKey) ?? "" }
+
+    static func saveAccount(token: String, phone: String, schoolId: String, investorId: String, walletKey: String) {
+        let d = UserDefaults.standard
+        d.set(token, forKey: tokenKey); d.set(phone, forKey: phoneKey)
+        d.set(schoolId, forKey: schoolKey); d.set(investorId, forKey: investorKey); d.set(walletKey, forKey: walletKey)
+    }
+
     static func save(channel: String, hint: Bool) {
         self.channel = channel
         self.hintEnabled = hint

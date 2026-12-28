@@ -34,14 +34,14 @@ private data class BackupPart(val key: String, val label: String, val desc: Stri
 
 private val BACKUP_PARTS = listOf(
     BackupPart("schedule", "课表与学期", "全部学期、课程、开学日期与当前学期"),
-    BackupPart("settings", "设置与首页", "主题、提醒、常用服务、必备指南展示"),
+    BackupPart("settings", "设置与首页", "主题、提醒、常用服务、必备指南展示，以及乐校通/胖乖收藏/慧新电量等本地设置"),
     BackupPart("qizhi", "趣智校园", "常用设备收藏"),
     BackupPart("pickup", "快递取件数据", "待取件码、备注、已取记录与保留天数（不含平台登录凭证）"),
     BackupPart("xuexitong", "学习通数据", "学习通通知/作业缓存、已读与归档记录（不含登录 Cookie）"),
     BackupPart("zhiyuanhui", "志愿汇", "志愿汇登录会话与个人资料读取状态"),
     BackupPart("dormpower", "宿舍电量查询", "房间绑定、当前电量、历史曲线、定时查询与低电预警设置"),
     BackupPart("jwxtsync", "课表定期更新", "自动更新开关、间隔与上次更新记录"),
-    BackupPart("credentials", "账号与登录信息", "趣智校园登录会话、教务/统一身份认证等网页 Cookie、快递平台账号凭证、学习通登录 Cookie。极敏感，默认不勾选")
+    BackupPart("credentials", "账号与登录信息", "趣智、乐校通、胖乖、慧新、运动世界、图书馆、教务等登录会话，网页 Cookie 与快递平台账号凭证。极敏感，默认不勾选")
 )
 
 private val WEB_COOKIE_URLS = listOf(
@@ -100,6 +100,7 @@ private fun restoreCredentials(c: Context, payload: JSONObject) {
     payload.optJSONArray("webCookies")?.let { restoreWebCookies(c, it) }
     payload.optString("xuexitongCookies").takeIf { it.isNotBlank() }?.let { runCatching { XtStore.saveCookies(c, it) } }
     payload.optString("pickupAccounts").takeIf { it.isNotBlank() }?.let { runCatching { PickupSync.importAccounts(c, it, true) } }
+    restoreServiceAccounts(c, payload)
 }
 
 private fun restorePickupData(c: Context, payload: JSONObject, overwrite: Boolean) {
@@ -152,10 +153,14 @@ private fun deriveKey(pass: CharArray, salt: ByteArray): ByteArray {
     return raw
 }
 
+private const val BACKUP_FORMAT="hbpu-hub-backup"
+private val BACKUP_AAD="HBPU-Hub-Backup-v1".toByteArray(Charsets.UTF_8)
+
 private fun backupCipher(pass: CharArray, salt: ByteArray, nonce: ByteArray, mode: Int): Cipher {
     val raw = deriveKey(pass, salt)
     val c = Cipher.getInstance("AES/GCM/NoPadding")
     c.init(mode, SecretKeySpec(raw, "AES"), GCMParameterSpec(128, nonce))
+    c.updateAAD(BACKUP_AAD)
     raw.fill(0)
     return c
 }
@@ -179,12 +184,12 @@ private fun encryptBackup(payload: JSONObject, pass: String, sections: List<Stri
     val encrypted = backupCipher(pass.toCharArray(), salt, nonce, Cipher.ENCRYPT_MODE)
         .doFinal(payload.toString().toByteArray(Charsets.UTF_8))
     val out = JSONObject()
-    out.put("app", "jiangxia-hub")
-    out.put("format", "jxhub-backup")
+    out.put("app", "hbpu-hub")
+    out.put("format", BACKUP_FORMAT)
     out.put("version", 1)
     out.put("exportedAt", System.currentTimeMillis())
     out.put("sections", JSONArray(sections))
-    out.put("encryption", "pbkdf2-sha256-240000+aes-256-gcm")
+    out.put("encryption", "pbkdf2-sha256-240000+aes-256-gcm+hbpu-aad")
     out.put("salt", b64(salt))
     out.put("nonce", b64(nonce))
     out.put("ciphertext", b64(encrypted))
@@ -193,11 +198,13 @@ private fun encryptBackup(payload: JSONObject, pass: String, sections: List<Stri
 
 private fun decryptBackup(bytes: ByteArray, pass: String): JSONObject {
     if (bytes.size > 32 && String(bytes, 0, 4, Charsets.US_ASCII) == "JXH1") {
-        return JSONObject(decryptLegacy(bytes, pass))
+        throw IllegalArgumentException("这是江夏校园通或旧版加密备份，湖理版不能导入")
     }
     val text = String(bytes, Charsets.UTF_8).trim()
     val root = runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException("不是湖理校园通备份文件") }
-    if (root.optString("format") == "jxhub-backup") {
+    val format = root.optString("format")
+    if (format == "jxhub-backup") throw IllegalArgumentException("这是江夏校园通备份，湖理版不能导入")
+    if (format == BACKUP_FORMAT) {
         require(root.optInt("version", 1) <= 1) { "备份文件版本过新，请更新应用" }
         val salt = unb64(root.getString("salt"))
         val nonce = unb64(root.getString("nonce"))
@@ -205,8 +212,117 @@ private fun decryptBackup(bytes: ByteArray, pass: String): JSONObject {
         val plain = backupCipher(pass.toCharArray(), salt, nonce, Cipher.DECRYPT_MODE).doFinal(ct)
         return JSONObject(String(plain, Charsets.UTF_8))
     }
-    // 兼容明文 Plan JSON（例如 iOS 导出的纯 JSON）
+    // 兼容明文 Plan JSON；加密备份必须是湖理格式。
     return root
+}
+
+private fun hxRoomJson(r: HxRoom)=JSONObject(WanxiaoPower.encodeRoom(r))
+private fun hxRoomFromJson(o: JSONObject?): HxRoom? {
+    if (o == null) return null
+    val c=o.optString("campusId");val b=o.optString("buildingId");val r=o.optString("roomId")
+    if(c.isBlank()||b.isBlank()||r.isBlank())return null
+    return HxRoom(o.optString("feeitemid","221"),c,o.optString("campusName"),b,o.optString("buildingName"),
+        r,o.optString("roomName"),o.optDouble("pricePerKwh",0.55),o.optString("sno"))
+}
+private fun serviceSettingsJson(c:Context): JSONObject {
+    val out=JSONObject()
+    out.put("lexiaotong",JSONObject().put("channel",LexiaotongPrefs.channel(c))
+        .put("hint",LexiaotongPrefs.hintEnabled(c)).put("mode",LexiaotongPrefs.mode(c)))
+    PangguaiStore.loadSession(c)?.let{s->
+        val favs=JSONArray()
+        PangguaiStore.favorites(c,s.phone).forEach{f->favs.put(JSONObject().put("key",f.key).put("value",f.value)
+            .put("machineUrl",f.machineUrl).put("goodsId",f.goodsId).put("name",f.name))}
+        out.put("pangguai",JSONObject().put("phone",s.phone).put("favorites",favs))
+    }
+    HuiXinStore.loadSession(c)?.let{s->
+        val h=JSONObject().put("sno",s.sno).put("alertEnabled",HuiXinStore.alertEnabled(c,s.sno))
+            .put("alertThreshold",HuiXinStore.alertThreshold(c,s.sno))
+        HuiXinStore.loadRoom(c,s.sno)?.let{h.put("room",hxRoomJson(it))}
+        val hist=JSONArray()
+        HuiXinStore.history(c,s.sno).forEach{r->hist.put(JSONObject().put("surplus",r.surplusKwh)
+            .put("total",r.totalKwh ?: JSONObject.NULL).put("balance",r.balanceRmb)
+            .put("roomLabel",r.roomLabel).put("campus",r.campusLabel).put("building",r.buildingLabel)
+            .put("roomRaw",r.roomLabelRaw).put("ts",r.timestamp))}
+        h.put("history",hist);out.put("huixin",h)
+    }
+    return out
+}
+private fun serviceAccountsJson(c:Context): JSONObject {
+    val out=JSONObject()
+    val lex=JSONObject().put("token",LexiaotongStore.token(c)).put("phone",LexiaotongStore.phone(c))
+        .put("schoolId",LexiaotongStore.schoolId(c)).put("investorId",LexiaotongStore.investorId(c))
+        .put("walletKey",LexiaotongStore.walletKey(c))
+    if(lex.optString("token").isNotBlank()||lex.optString("phone").isNotBlank())out.put("lexiaotong",lex)
+    PangguaiStore.loadSession(c)?.let{s->out.put("pangguai",JSONObject().put("token",s.token).put("phone",s.phone))}
+    HuiXinStore.loadSession(c)?.let{s->out.put("huixin",JSONObject().put("accessToken",s.accessToken)
+        .put("tokenType",s.tokenType).put("refreshToken",s.refreshToken).put("sno",s.sno)
+        .put("name",s.name).put("expiresAt",s.expiresAt).put("username",s.username))}
+    SportWorldStore.loadSession(c)?.let{s->out.put("sportWorld",JSONObject().put("uid",s.uid)
+        .put("token",s.token).put("unid",s.unid).put("name",s.name).put("weight",s.weight)
+        .put("username",s.username).put("deviceId",s.deviceId).put("installTime",s.installTime)
+        .put("platform",s.platform))}
+    LibraryStore.loadSession(c)?.let{s->out.put("library",JSONObject().put("token",s.token)
+        .put("cookie",s.cookie).put("accNo",s.accNo).put("name",s.name).put("logonName",s.logonName))}
+    return out
+}
+private fun restoreServiceSettings(c:Context,payload:JSONObject){
+    val o=payload.optJSONObject("serviceSettings")?:return
+    o.optJSONObject("lexiaotong")?.let{LexiaotongPrefs.save(c,it.optString("channel","wechat"),
+        it.optBoolean("hint",true),it.optString("mode","builtin"))}
+    o.optJSONObject("pangguai")?.let{pg->
+        val phone=pg.optString("phone")
+        val arr=pg.optJSONArray("favorites")
+        if(phone.isNotBlank()&&arr!=null){
+            val list=mutableListOf<PgFavorite>()
+            for(i in 0 until arr.length())arr.optJSONObject(i)?.let{f->list.add(PgFavorite(f.optString("key"),
+                f.optString("value"),f.optString("machineUrl"),f.optString("goodsId"),f.optString("name")))}
+            PangguaiStore.saveFavorites(c,phone,list)
+        }
+    }
+    o.optJSONObject("huixin")?.let{hx->
+        val sno=hx.optString("sno");if(sno.isBlank())return@let
+        hxRoomFromJson(hx.optJSONObject("room"))?.let{HuiXinStore.saveRoom(c,it)}
+        HuiXinStore.saveAlert(c,sno,hx.optBoolean("alertEnabled",false),hx.optDouble("alertThreshold",10.0))
+        val arr=hx.optJSONArray("history")?:JSONArray()
+        val list=mutableListOf<HxReading>()
+        for(i in 0 until arr.length())arr.optJSONObject(i)?.let{r->
+            val total=if(r.isNull("total"))null else r.optDouble("total")
+            list.add(HxReading(r.optDouble("surplus",0.0),total,r.optDouble("balance",0.0),
+                r.optString("roomLabel"),r.optString("campus"),r.optString("building"),
+                r.optString("roomRaw"),r.optLong("ts")))
+        }
+        HuiXinStore.saveHistory(c,sno,list)
+    }
+}
+private fun restoreServiceAccounts(c:Context,payload:JSONObject){
+    val o=payload.optJSONObject("serviceAccounts")?:return
+    o.optJSONObject("lexiaotong")?.let{lex->
+        val token=lex.optString("token")
+        if(token.isNotBlank()){
+            LexiaotongStore.saveLogin(c,token,lex.optString("phone"))
+            LexiaotongStore.saveConfig(c,lex.optString("schoolId"),lex.optString("investorId"),lex.optString("walletKey"))
+        }
+    }
+    o.optJSONObject("pangguai")?.let{pg->
+        val token=pg.optString("token");val phone=pg.optString("phone")
+        if(token.isNotBlank()&&phone.isNotBlank())PangguaiStore.saveSession(c,PgSession(token,phone))
+    }
+    o.optJSONObject("huixin")?.let{hx->
+        val token=hx.optString("accessToken");val sno=hx.optString("sno")
+        if(token.isNotBlank()&&sno.isNotBlank())HuiXinStore.saveSession(c,HxSession(token,
+            hx.optString("tokenType","bearer"),hx.optString("refreshToken"),sno,hx.optString("name"),
+            hx.optLong("expiresAt"),hx.optString("username")))
+    }
+    o.optJSONObject("sportWorld")?.let{sw->
+        val token=sw.optString("token")
+        if(token.isNotBlank())SportWorldStore.saveSession(c,SwSession(sw.optLong("uid"),token,
+            sw.optString("unid","0"),sw.optString("name"),sw.optDouble("weight",68.0),
+            sw.optString("username"),sw.optString("deviceId"),sw.optLong("installTime"),sw.optString("platform","android")))
+    }
+    o.optJSONObject("library")?.let{lib->
+        if(lib.optString("token").isNotBlank())LibraryStore.saveSession(c,LibSession(lib.optString("token"),
+            lib.optString("cookie"),lib.optString("accNo"),lib.optString("name"),lib.optString("logonName")))
+    }
 }
 
 private fun buildPayload(c: Context, p: Plan, parts: Set<String>): JSONObject {
@@ -220,6 +336,7 @@ private fun buildPayload(c: Context, p: Plan, parts: Set<String>): JSONObject {
         val settings = JSONObject()
         for (k in SETTING_KEYS) if (planJson.has(k)) settings.put(k, planJson.get(k))
         payload.put("settings", settings)
+        payload.put("serviceSettings", serviceSettingsJson(c))
     }
     if ("qizhi" in parts) {
         val s = QizhiClient.saved(c)
@@ -260,6 +377,7 @@ private fun buildPayload(c: Context, p: Plan, parts: Set<String>): JSONObject {
         payload.put("webCookies", collectWebCookies(c))
         payload.put("pickupAccounts", PickupSync.exportAccounts(c))
         payload.put("xuexitongCookies", XtStore.cookies(c))
+        payload.put("serviceAccounts", serviceAccountsJson(c))
     }
     return payload
 }
@@ -428,7 +546,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
                     else {
                         exportPass = pwd
                         val name = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-                        save.launch("jiangxia-hub-backup-$name.json")
+                        save.launch("hbpu-hub-backup-$name.json")
                     }
                 }) { Text("加密并导出") }
             },
@@ -479,8 +597,8 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
                     Text("本地：$localTerms 个学期 / $localLessons 门课程\n备份：$backupTerms 个学期 / $backupLessons 门课程", fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     Text("覆盖：用备份替换本地课表与设置。\n合并：保留本地其他学期，同名学期采用备份；设置保留本地；常用设备收藏取并集。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (payload.has("qizhiSession") || payload.has("webCookies") || payload.has("pickupAccounts") || payload.has("xuexitongCookies")) {
-                        Text("⚠ 此备份包含账号与登录信息（敏感内容）：导入后将恢复趣智校园登录会话、写入网页 Cookie、恢复快递平台账号凭证与学习通登录态，覆盖本机对应登录状态。", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    if (payload.has("qizhiSession") || payload.has("webCookies") || payload.has("pickupAccounts") || payload.has("xuexitongCookies") || payload.has("serviceAccounts")) {
+                        Text("⚠ 此备份包含账号与登录信息（敏感内容）：导入后将恢复趣智/乐校通/胖乖/慧新/运动世界/图书馆登录会话、写入网页 Cookie、恢复快递平台账号凭证与学习通登录态，覆盖本机对应登录状态。", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
@@ -489,6 +607,7 @@ fun BackupPanel(p: Plan, fg: androidx.compose.ui.graphics.Color, secondary: andr
                     TextButton(onClick = {
                         apply(applyOverwrite(p, payload))
                         restoreCredentials(c, payload)
+                        restoreServiceSettings(c, payload)
                         restorePickupData(c, payload, true)
                         restoreXuexitongData(c, payload, true)
                         restoreZhiyuanhuiData(c, payload)

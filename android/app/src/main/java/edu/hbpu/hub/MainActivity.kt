@@ -245,7 +245,6 @@ class MainActivity:HapticActivity(){
    "查看学分"->openCredit(activity)
    "教务系统"->openJwxt(activity)
    "宿舍电量查询"->openDormPower(activity)
-   "网上办事大厅"->openJwxtTool(activity,"网上办事大厅")
    "智子校园"->Toast.makeText(activity,LifeLinks.openInWechatWeb(activity,LifeLinks.ZHIZI),Toast.LENGTH_LONG).show()
    "成绩查询"->openJwxtData(activity,"grades")
    "考试安排"->openJwxtData(activity,"exams")
@@ -755,7 +754,7 @@ class MainActivity:HapticActivity(){
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun ShortcutEditor(current:List<String>,close:()->Unit,save:(List<String>)->Unit){
- val allChoices=listOf("胖乖生活","趣智校园","快递取件","成绩查询","考试安排","教务系统","宿舍电量查询","网上办事大厅","志愿汇","运动世界","图书馆预约","必备指南")
+ val allChoices=listOf("胖乖生活","趣智校园","快递取件","成绩查询","考试安排","教务系统","宿舍电量查询","志愿汇","运动世界","图书馆预约","必备指南")
  var selected by remember{mutableStateOf(current.toSet())}
  var items by remember{mutableStateOf((current.filter{it in allChoices}+allChoices.filter{it !in current}).distinct())}
  var dragging by remember{mutableStateOf<String?>(null)}
@@ -819,7 +818,7 @@ private fun lifeTone(name:String):Color=when(name){
  val hc=hubColors(dark)
  val groups=listOf(
   "学习教务" to listOf("成绩查询" to "教务成绩","考试安排" to "教务考试","教务系统" to "选课/查询/教评"),
-  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","运动世界" to "跑步记录 / 校园跑","图书馆预约" to "座位预约 / 签到","网上办事大厅" to "图书检索/校园卡","必备指南" to "地图 / 校历"),
+  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","运动世界" to "跑步记录 / 校园跑","图书馆预约" to "座位预约 / 签到","必备指南" to "地图 / 校历"),
   "生活工具" to listOf("胖乖生活" to "洗衣 / 洗鞋 / 设备查询","趣智校园" to "淋浴 · 饮水","快递取件" to "取件 / 身份码","宿舍电量查询" to "慧新易校 · 低电预警")
  )
  Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=18.dp).padding(bottom=96.dp)){

@@ -89,4 +89,12 @@ object HuiXinStore {
         prefs(c).edit().putString("history_$sno",arr.toString()).apply()
         return trimmed
     }
+    fun saveHistory(c:Context,sno:String,list:List<HxReading>,max:Int=30){
+        val arr=JSONArray();list.take(max).forEach{o->
+            arr.put(JSONObject().put("surplus",o.surplusKwh).put("total",o.totalKwh).put("balance",o.balanceRmb)
+                .put("roomLabel",o.roomLabel).put("campus",o.campusLabel).put("building",o.buildingLabel)
+                .put("roomRaw",o.roomLabelRaw).put("ts",o.timestamp))
+        }
+        prefs(c).edit().putString("history_$sno",arr.toString()).apply()
+    }
 }

@@ -189,6 +189,10 @@ enum HuiXinStore {
         if let data = try? JSONEncoder().encode(arr) { UserDefaults.standard.set(data, forKey: "hx.history.\(sno)") }
         return arr
     }
+    static func replaceHistory(sno: String, readings: [HxReading], max: Int = 30) {
+        let arr = Array(readings.prefix(max))
+        if let data = try? JSONEncoder().encode(arr) { UserDefaults.standard.set(data, forKey: "hx.history.\(sno)") }
+    }
 }
 
 enum HuiXinAPI {

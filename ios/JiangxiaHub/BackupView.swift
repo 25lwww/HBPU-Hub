@@ -88,23 +88,25 @@ enum BackupCrypto {
 
     // MARK: 新格式：JSON 信封（与 Android 完全一致）
 
+    static let aad = Data("HBPU-Hub-Backup-v1".utf8)
+
     static func exportEnvelope(payload: [String: Any], password: String, sections: [String]) throws -> Data {
         guard password.count >= 8 else { throw BackupError.shortPassword }
         let plain = try JSONSerialization.data(withJSONObject: payload, options: [])
         let salt = randomBytes(16)
         let nonceData = randomBytes(12)
         let key = deriveKey(password: password, salt: salt)
-        let sealed = try AES.GCM.seal(plain, using: key, nonce: try AES.GCM.Nonce(data: nonceData))
+        let sealed = try AES.GCM.seal(plain, using: key, nonce: try AES.GCM.Nonce(data: nonceData), authenticating: aad)
         var cipher = Data()
         cipher.append(sealed.ciphertext)
         cipher.append(sealed.tag)
         let root: [String: Any] = [
-            "app": "jiangxia-hub",
-            "format": "jxhub-backup",
+            "app": "hbpu-hub",
+            "format": "hbpu-hub-backup",
             "version": 1,
             "exportedAt": Int(Date().timeIntervalSince1970 * 1000),
             "sections": sections,
-            "encryption": "pbkdf2-sha256-240000+aes-256-gcm",
+            "encryption": "pbkdf2-sha256-240000+aes-256-gcm+hbpu-aad",
             "salt": salt.base64EncodedString(),
             "nonce": nonceData.base64EncodedString(),
             "ciphertext": cipher.base64EncodedString()
@@ -113,18 +115,16 @@ enum BackupCrypto {
     }
 
     static func decryptPayload(_ bytes: Data, password: String) throws -> [String: Any] {
-        // 旧 JXH1
+        // 旧 JXH1 与江夏格式均不导入，保证两版备份互不兼容。
         if bytes.count > 32 && bytes.prefix(4) == Data("JXH1".utf8) {
-            let text = try importEncrypted(bytes, password: password)
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else {
-                throw BackupError.badFile
-            }
-            return obj
+            throw BackupError.badFile
         }
         guard let root = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
             throw BackupError.badFile
         }
-        if (root["format"] as? String) == "jxhub-backup" {
+        let format = root["format"] as? String
+        if format == "jxhub-backup" { throw BackupError.badFile }
+        if format == "hbpu-hub-backup" {
             guard ((root["version"] as? Int) ?? 1) <= 1 else { throw BackupError.badVersion }
             guard let saltB64 = root["salt"] as? String, let nonceB64 = root["nonce"] as? String,
                   let cipherB64 = root["ciphertext"] as? String,
@@ -137,7 +137,7 @@ enum BackupCrypto {
             let key = deriveKey(password: password, salt: salt)
             do {
                 let box = try AES.GCM.SealedBox(nonce: try AES.GCM.Nonce(data: nonceData), ciphertext: ct, tag: tag)
-                let plain = try AES.GCM.open(box, using: key)
+                let plain = try AES.GCM.open(box, using: key, authenticating: aad)
                 guard let obj = try? JSONSerialization.jsonObject(with: plain) as? [String: Any] else {
                     throw BackupError.badFile
                 }
@@ -335,8 +335,8 @@ struct BackupPanel: View {
                     .font(.system(size: 13)).foregroundColor(palette.fg)
                 Text("覆盖：用备份替换本地课表与设置。\n合并：保留本地其他学期，同名学期采用备份；设置保留本地；常用设备收藏取并集。")
                     .font(.system(size: 12)).foregroundColor(palette.secondary)
-                if let p = payload, p["qizhiSession"] != nil || p["webCookies"] != nil {
-                    Text("⚠ 此备份包含账号与登录信息（敏感内容）：导入后将恢复趣智校园登录会话并写入网页 Cookie，覆盖本机对应登录状态。")
+                if let p = payload, p["qizhiSession"] != nil || p["webCookies"] != nil || p["serviceAccounts"] != nil {
+                    Text("⚠ 此备份包含账号与登录信息（敏感内容）：导入后将恢复趣智/乐校通/胖乖/慧新/运动世界/图书馆登录会话并写入网页 Cookie，覆盖本机对应登录状态。")
                         .font(.system(size: 12)).foregroundColor(.red)
                 }
                 Spacer()
@@ -361,6 +361,7 @@ struct BackupPanel: View {
                         guard let payload = payload else { sheet = nil; return }
                         store.replace(applyOverwritePayload(store.plan, payload: payload))
                         applyCredentials(payload)
+                        applyServiceSettingsPayload(payload)
                         applyPickupPayload(payload, overwrite: true)
                         applyXuexitongPayload(payload, overwrite: true)
                         applyZhiyuanhuiPayload(payload)
@@ -406,7 +407,7 @@ struct BackupPanel: View {
             }
             let data = try BackupCrypto.exportEnvelope(payload: payload, password: exportPwd, sections: Array(plannedParts))
             let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmm"
-            let name = "jiangxia-hub-backup-\(f.string(from: Date())).json"
+            let name = "hbpu-hub-backup-\(f.string(from: Date())).json"
             // 直接写入 App 的 Documents 目录（已在 Info.plist 开启 UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace）：
             // 不经过任何系统文件选择器的模态呈现，避免与 SwiftUI sheet 冲突导致闪退。
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -440,6 +441,80 @@ struct BackupPanel: View {
         if let c = payload["xuexitongCookies"] as? String, !c.isEmpty {
             XtStoreIOS.shared.cookies = c; XtStoreIOS.shared.save()
         }
+        applyServiceAccountsPayload(payload)
+    }
+
+    private func applyServiceSettingsPayload(_ payload: [String: Any]) {
+        guard let o = payload["serviceSettings"] as? [String: Any] else { return }
+        if let lex = o["lexiaotong"] as? [String: Any] {
+            LexiaotongPrefs.channel = (lex["channel"] as? String) ?? "wechat"
+            LexiaotongPrefs.hintEnabled = (lex["hint"] as? Bool) ?? true
+        }
+        if let pg = o["pangguai"] as? [String: Any], let phone = pg["phone"] as? String,
+           let arr = pg["favorites"] as? [[String: Any]] {
+            let favs = arr.map { f in
+                PgFavorite(key: f["key"] as? String ?? "", value: f["value"] as? String ?? "",
+                           machineUrl: f["machineUrl"] as? String ?? "", goodsId: f["goodsId"] as? String ?? "",
+                           name: f["name"] as? String ?? "")
+            }
+            PangguaiStore.saveFavorites(phone, favs)
+        }
+        if let hx = o["huixin"] as? [String: Any], let sno = hx["sno"] as? String, !sno.isEmpty {
+            if let r = hx["room"] as? [String: Any] {
+                HuiXinStore.saveRoom(HxRoom(feeitemid: r["feeitemid"] as? String ?? "221",
+                    campusId: r["campusId"] as? String ?? "", campusName: r["campusName"] as? String ?? "",
+                    buildingId: r["buildingId"] as? String ?? "", buildingName: r["buildingName"] as? String ?? "",
+                    roomId: r["roomId"] as? String ?? "", roomName: r["roomName"] as? String ?? "",
+                    pricePerKwh: r["pricePerKwh"] as? Double ?? 0.55, sno: r["sno"] as? String ?? sno))
+            }
+            HuiXinStore.saveAlert(sno: sno, enabled: (hx["alertEnabled"] as? Bool) ?? false,
+                                  threshold: (hx["alertThreshold"] as? Double) ?? 10.0)
+            if let arr = hx["history"] as? [[String: Any]] {
+                let list = arr.map { r in
+                    HxReading(surplusKwh: (r["surplus"] as? Double) ?? 0,
+                              totalKwh: r["total"] as? Double,
+                              balanceRmb: (r["balance"] as? Double) ?? 0,
+                              roomLabel: r["roomLabel"] as? String ?? "",
+                              campusLabel: r["campus"] as? String ?? "",
+                              buildingLabel: r["building"] as? String ?? "",
+                              roomLabelRaw: r["roomRaw"] as? String ?? "",
+                              timestamp: (r["ts"] as? Int) ?? 0)
+                }
+                HuiXinStore.replaceHistory(sno: sno, readings: list)
+            }
+        }
+    }
+
+    private func applyServiceAccountsPayload(_ payload: [String: Any]) {
+        guard let o = payload["serviceAccounts"] as? [String: Any] else { return }
+        if let lex = o["lexiaotong"] as? [String: Any], let token = lex["token"] as? String, !token.isEmpty {
+            LexiaotongPrefs.saveAccount(token: token, phone: lex["phone"] as? String ?? "",
+                                        schoolId: lex["schoolId"] as? String ?? "",
+                                        investorId: lex["investorId"] as? String ?? "",
+                                        walletKey: lex["walletKey"] as? String ?? "")
+        }
+        if let pg = o["pangguai"] as? [String: Any], let token = pg["token"] as? String, !token.isEmpty,
+           let phone = pg["phone"] as? String, !phone.isEmpty {
+            _ = PangguaiStore.saveSession(PgSession(token: token, phone: phone))
+        }
+        if let hx = o["huixin"] as? [String: Any], let token = hx["accessToken"] as? String, !token.isEmpty,
+           let sno = hx["sno"] as? String, !sno.isEmpty {
+            _ = HuiXinStore.saveSession(HxSession(accessToken: token, tokenType: hx["tokenType"] as? String ?? "bearer",
+                refreshToken: hx["refreshToken"] as? String ?? "", sno: sno, name: hx["name"] as? String ?? "",
+                expiresAt: hx["expiresAt"] as? Int ?? 0, username: hx["username"] as? String ?? ""))
+        }
+        if let sw = o["sportWorld"] as? [String: Any], let token = sw["token"] as? String, !token.isEmpty {
+            _ = SportWorldStore.saveSession(SwSession(uid: sw["uid"] as? Int ?? 0, token: token,
+                unid: sw["unid"] as? String ?? "0", name: sw["name"] as? String ?? "",
+                weight: sw["weight"] as? Double ?? 68.0, username: sw["username"] as? String ?? "",
+                deviceId: sw["deviceId"] as? String ?? "", installTime: sw["installTime"] as? Int ?? 0,
+                platform: sw["platform"] as? String ?? "ios"))
+        }
+        if let lib = o["library"] as? [String: Any], let token = lib["token"] as? String, !token.isEmpty {
+            _ = LibraryStore.saveSession(LibSession(token: token, cookie: lib["cookie"] as? String ?? "",
+                accNo: lib["accNo"] as? String ?? "", name: lib["name"] as? String ?? "",
+                logonName: lib["logonName"] as? String ?? ""))
+        }
     }
 
     private func applyQizhiFavorites(_ payload: [String: Any], overwrite: Bool) {
@@ -466,14 +541,14 @@ enum BackupSheet: Identifiable {
 
 private let backupParts: [(String, String, String)] = [
     ("schedule", "课表与学期", "全部学期、课程、开学日期与当前学期"),
-    ("settings", "设置与首页", "主题、提醒、常用服务、必备指南展示"),
+    ("settings", "设置与首页", "主题、提醒、常用服务、必备指南展示，以及乐校通/胖乖收藏/慧新电量等本地设置"),
     ("qizhi", "趣智校园", "常用设备收藏"),
     ("pickup", "快递取件数据", "待取件码、备注、已取记录与保留天数（不含平台登录凭证）"),
     ("xuexitong", "学习通数据", "学习通通知/作业缓存、已读与归档记录（不含登录 Cookie）"),
     ("zhiyuanhui", "志愿汇", "志愿汇登录会话"),
     ("dormpower", "宿舍电量查询", "房间绑定、当前电量、历史曲线、定时查询与低电预警设置"),
     ("jwxtsync", "课表定期更新", "自动更新开关、间隔与上次更新记录"),
-    ("credentials", "账号与登录信息", "趣智校园登录会话、教务/统一身份认证等网页 Cookie、快递平台账号凭证、学习通登录 Cookie。极敏感，默认不勾选")
+    ("credentials", "账号与登录信息", "趣智、乐校通、胖乖、慧新、运动世界、图书馆、教务等登录会话，网页 Cookie 与快递平台账号凭证。极敏感，默认不勾选")
 ]
 
 private let backupSettingKeys = [
@@ -483,6 +558,60 @@ private let backupSettingKeys = [
 
 private func partsSummary(_ parts: Set<String>) -> String {
     backupParts.filter { parts.contains($0.0) }.map { $0.1 }.joined(separator: "、")
+}
+
+private func serviceSettingsPayload() -> [String: Any] {
+    var out: [String: Any] = [:]
+    out["lexiaotong"] = ["channel": LexiaotongPrefs.channel, "hint": LexiaotongPrefs.hintEnabled, "mode": "builtin"]
+    if let pg = PangguaiStore.loadSession() {
+        var favs: [[String: Any]] = []
+        for f in PangguaiStore.favorites(pg.phone) {
+            favs.append(["key": f.key, "value": f.value, "machineUrl": f.machineUrl, "goodsId": f.goodsId, "name": f.name])
+        }
+        out["pangguai"] = ["phone": pg.phone, "favorites": favs]
+    }
+    if let hx = HuiXinStore.loadSession() {
+        var h: [String: Any] = ["sno": hx.sno, "alertEnabled": HuiXinStore.alertEnabled(sno: hx.sno),
+                                "alertThreshold": HuiXinStore.alertThreshold(sno: hx.sno)]
+        if let r = HuiXinStore.loadRoom(sno: hx.sno) {
+            h["room"] = ["feeitemid": r.feeitemid, "campusId": r.campusId, "campusName": r.campusName,
+                         "buildingId": r.buildingId, "buildingName": r.buildingName,
+                         "roomId": r.roomId, "roomName": r.roomName,
+                         "pricePerKwh": r.pricePerKwh, "sno": r.sno]
+        }
+        h["history"] = HuiXinStore.history(sno: hx.sno).map { r -> [String: Any] in
+            ["surplus": r.surplusKwh, "total": r.totalKwh as Any? ?? NSNull(), "balance": r.balanceRmb,
+             "roomLabel": r.roomLabel, "campus": r.campusLabel, "building": r.buildingLabel,
+             "roomRaw": r.roomLabelRaw, "ts": r.timestamp]
+        }
+        out["huixin"] = h
+    }
+    return out
+}
+
+private func serviceAccountsPayload() -> [String: Any] {
+    var out: [String: Any] = [:]
+    let lex = ["token": LexiaotongPrefs.accountToken, "phone": LexiaotongPrefs.accountPhone,
+               "schoolId": LexiaotongPrefs.schoolId, "investorId": LexiaotongPrefs.investorId,
+               "walletKey": LexiaotongPrefs.walletKey]
+    if !LexiaotongPrefs.accountToken.isEmpty || !LexiaotongPrefs.accountPhone.isEmpty {
+        out["lexiaotong"] = lex
+    }
+    if let pg = PangguaiStore.loadSession() { out["pangguai"] = ["token": pg.token, "phone": pg.phone] }
+    if let hx = HuiXinStore.loadSession() {
+        out["huixin"] = ["accessToken": hx.accessToken, "tokenType": hx.tokenType, "refreshToken": hx.refreshToken,
+                         "sno": hx.sno, "name": hx.name, "expiresAt": hx.expiresAt, "username": hx.username]
+    }
+    if let sw = SportWorldStore.loadSession() {
+        out["sportWorld"] = ["uid": sw.uid, "token": sw.token, "unid": sw.unid, "name": sw.name,
+                             "weight": sw.weight, "username": sw.username, "deviceId": sw.deviceId,
+                             "installTime": sw.installTime, "platform": sw.platform]
+    }
+    if let lib = LibraryStore.loadSession() {
+        out["library"] = ["token": lib.token, "cookie": lib.cookie, "accNo": lib.accNo,
+                          "name": lib.name, "logonName": lib.logonName]
+    }
+    return out
 }
 
 private func buildBackupPayload(_ plan: Plan, parts: Set<String>, webCookies: [[String: Any]] = []) -> [String: Any] {
@@ -496,6 +625,7 @@ private func buildBackupPayload(_ plan: Plan, parts: Set<String>, webCookies: [[
         var settings: [String: Any] = [:]
         for k in backupSettingKeys { if let v = planObj[k] { settings[k] = v } }
         payload["settings"] = settings
+        payload["serviceSettings"] = serviceSettingsPayload()
     }
     if parts.contains("qizhi") {
         let favs = QizhiAPI.savedSession().map { QizhiStore.favorites($0) } ?? []
@@ -530,6 +660,7 @@ private func buildBackupPayload(_ plan: Plan, parts: Set<String>, webCookies: [[
         payload["webCookies"] = webCookies
         payload["pickupAccounts"] = PickupPlatformsIOS.shared.exportAccounts()
         payload["xuexitongCookies"] = XtStoreIOS.shared.cookies
+        payload["serviceAccounts"] = serviceAccountsPayload()
     }
     return payload
 }

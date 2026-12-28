@@ -113,7 +113,6 @@ final class HubRouter: ObservableObject {
         case "快递取件", "快递取件码": sheet = .express
         case "必备指南": sheet = .guides
         case "教务系统": sheet = .jwxtLogin
-        case "网上办事大厅": sheet = .jwxtTool("网上办事大厅")
         case "学校官网": sheet = .jwxtTool("学校官网")
         case "成绩查询": sheet = .jwxtGrades
         case "考试安排": sheet = .jwxtExams
