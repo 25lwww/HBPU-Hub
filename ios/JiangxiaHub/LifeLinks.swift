@@ -92,13 +92,13 @@ enum LexiaotongPrefs {
     private static let phoneKey = "lex_phone"
     private static let schoolKey = "lex_school_id"
     private static let investorKey = "lex_investor_id"
-    private static let walletKey = "lex_wallet_key"
+    private static let walletPrefKey = "lex_wallet_key"
 
     static var accountToken: String { UserDefaults.standard.string(forKey: tokenKey) ?? "" }
     static var accountPhone: String { UserDefaults.standard.string(forKey: phoneKey) ?? "" }
     static var schoolId: String { UserDefaults.standard.string(forKey: schoolKey) ?? "" }
     static var investorId: String { UserDefaults.standard.string(forKey: investorKey) ?? "" }
-    static var walletKey: String { UserDefaults.standard.string(forKey: walletKey) ?? "" }
+    static var walletKey: String { UserDefaults.standard.string(forKey: walletPrefKey) ?? "" }
 
     static func saveAccount(token: String, phone: String, schoolId: String, investorId: String, walletKey: String) {
         let d = UserDefaults.standard
