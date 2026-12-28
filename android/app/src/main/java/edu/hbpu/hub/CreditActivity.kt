@@ -155,6 +155,13 @@ class CreditActivity:HapticActivity(){
     var showSettings by remember{mutableStateOf(false)}
 
     fun recompute(){summary=buildCreditSummary(grades,courses,grade,category)}
+    fun loadCache(){
+        val g=JwxtCache.grades(context,JwxtCache.ALL_TERMS)
+        grades=g.items
+        courses=JwxtCache.creditCourses(context).items
+        recompute()
+        message=if(g.updatedAt<=0L&&courses.isEmpty())"暂无缓存，点击刷新" else ""
+    }
     fun load(){
         if(loading)return
         loading=true;message="正在查询成绩与任选课课程库…"
@@ -162,22 +169,23 @@ class CreditActivity:HapticActivity(){
             val term=PlanStore.load(context).currentTerm()
             val gResult=withContext(Dispatchers.IO){JwxtApi.fetchGrades(context,term,allTerms=true)}
             when(val g=gResult){
-                is JwxtApi.ApiResult.Ok->grades=g.data
+                is JwxtApi.ApiResult.Ok->{grades=g.data;JwxtCache.saveGrades(context,JwxtCache.ALL_TERMS,g.data)}
                 JwxtApi.ApiResult.Expired->message="教务登录已失效，自动登录未成功，请先打开教务系统重新登录"
                 is JwxtApi.ApiResult.Error->message="读取成绩失败：${g.message}"
             }
             if(gResult is JwxtApi.ApiResult.Ok){
                 when(val r=withContext(Dispatchers.IO){JwxtApi.fetchCreditCourses(context)}){
-                    is JwxtApi.ApiResult.Ok->courses=r.data
+                    is JwxtApi.ApiResult.Ok->{courses=r.data;JwxtCache.saveCreditCourses(context,r.data);message=""}
                     JwxtApi.ApiResult.Expired->if(grades.isNotEmpty())message="任选课课程库读取失败：教务登录已失效"
                     is JwxtApi.ApiResult.Error->if(grades.isNotEmpty())message="任选课课程库读取失败：${r.message}"
                 }
                 recompute()
             }
+            if(message=="正在查询成绩与任选课课程库…")message=""
             loading=false
         }
     }
-    LaunchedEffect(Unit){load()}
+    LaunchedEffect(Unit){loadCache()}
 
     Column(Modifier.fillMaxSize().background(colors.bg).windowInsetsPadding(WindowInsets.safeDrawing)){
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){

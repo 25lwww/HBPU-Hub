@@ -7,6 +7,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -70,35 +71,60 @@ class JwxtDataActivity:HapticActivity(){
 @Composable private fun JwxtDataScreen(mode:String,colors:JwxtDataColors,onBack:()->Unit){
     val context=LocalContext.current.applicationContext
     val scope=rememberCoroutineScope()
+    val plan=PlanStore.load(context)
     var loading by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("")}
     var grades by remember{mutableStateOf<List<JwxtApi.Grade>>(emptyList())}
-    var exams by remember{mutableStateOf<List<JwxtApi.Exam>>(emptyList())}
     var unpublished by remember{mutableStateOf<List<JwxtApi.SelectedCourse>>(emptyList())}
-    var unpublishedStatus by remember{mutableStateOf("")}
-    var term by remember{mutableStateOf(PlanStore.load(context).currentTerm())}
+    var autoExams by remember{mutableStateOf<List<JwxtApi.Exam>>(emptyList())}
+    var manualExams by remember{mutableStateOf<List<JwxtApi.Exam>>(emptyList())}
+    var updatedAt by remember{mutableLongStateOf(0L)}
+    var termTitle by remember{mutableStateOf(plan.currentTerm().title)}
+    var showSettings by remember{mutableStateOf(false)}
+    var showManual by remember{mutableStateOf(false)}
+    var manualTitle by remember{mutableStateOf("")}
+    var manualTime by remember{mutableStateOf("")}
+    var manualLocation by remember{mutableStateOf("")}
+    var manualNote by remember{mutableStateOf("")}
     val title=if(mode=="exams")"考试安排" else "成绩查询"
-
-    fun load(){
+    val termList=if(mode=="grades")plan.terms.map{it.title}+JwxtCache.ALL_TERMS else plan.terms.map{it.title}
+    val cacheVersion=JwxtCache.version.value
+    fun selectedTerm():Term?=if(termTitle==JwxtCache.ALL_TERMS)plan.currentTerm() else plan.terms.firstOrNull{it.title==termTitle}?:plan.currentTerm()
+    fun loadCache(){
+        JwxtCache.version.value
+        if(mode=="exams"){
+            val s=JwxtCache.exams(context,termTitle);autoExams=s.items;updatedAt=s.updatedAt;manualExams=JwxtCache.manualExams(context,termTitle)
+            message=if(s.items.isEmpty()&&manualExams.isEmpty()&&s.updatedAt<=0L)"暂无缓存，点击「一键识别考试安排」" else ""
+        }else{
+            val s=JwxtCache.grades(context,termTitle);grades=s.items;updatedAt=s.updatedAt;unpublished=JwxtCache.unpublished(context,termTitle)
+            message=if(s.updatedAt<=0L)"暂无缓存，点击刷新" else if(s.items.isEmpty()&&unpublished.isEmpty())"暂无成绩" else ""
+        }
+    }
+    fun refresh(){
         if(loading)return
-        loading=true;message="正在查询…";unpublishedStatus=""
-        val t=term
+        loading=true;message="正在查询…"
         scope.launch{
+            val t=selectedTerm()?:plan.currentTerm()
             if(mode=="exams"){
                 when(val r=withContext(Dispatchers.IO){JwxtApi.fetchExams(context,t)}){
-                    is JwxtApi.ApiResult.Ok->{exams=r.data;message=if(r.data.isEmpty())"暂无考试安排" else ""}
+                    is JwxtApi.ApiResult.Ok->{
+                        JwxtCache.saveExams(context,termTitle,r.data);updatedAt=System.currentTimeMillis();autoExams=r.data
+                        manualExams=JwxtCache.manualExams(context,termTitle)
+                        message=if(r.data.isEmpty()&&manualExams.isEmpty())"暂无考试安排" else "已更新考试安排（自动识别部分已覆盖，手动添加保留）"
+                    }
                     JwxtApi.ApiResult.Expired->message="教务登录已失效，自动登录未成功，请先打开教务系统重新登录"
                     is JwxtApi.ApiResult.Error->message="查询失败：${r.message}"
                 }
             }else{
-                when(val r=withContext(Dispatchers.IO){JwxtApi.fetchGrades(context,t,allTerms=true)}){
+                when(val r=withContext(Dispatchers.IO){JwxtApi.fetchGrades(context,t,allTerms=termTitle==JwxtCache.ALL_TERMS)}){
                     is JwxtApi.ApiResult.Ok->{
-                        grades=r.data.sortedWith(compareByDescending<JwxtApi.Grade>{it.time.ifBlank{"1970-01-01 00:00:00"}})
-                        message=if(r.data.isEmpty())"暂无成绩" else ""
-                        when(val s=withContext(Dispatchers.IO){JwxtApi.fetchSelectedCourses(context,t)}){
-                            is JwxtApi.ApiResult.Ok->unpublished=unpublishedCourses(grades,s.data)
-                            JwxtApi.ApiResult.Expired->{if(grades.isNotEmpty())unpublishedStatus="未公布成绩列表读取失败：教务登录已失效"}
-                            is JwxtApi.ApiResult.Error->unpublishedStatus="未公布成绩列表读取失败：${s.message}"
+                        val sorted=r.data.sortedWith(compareByDescending<JwxtApi.Grade>{it.time.ifBlank{"1970-01-01 00:00:00"}})
+                        JwxtCache.saveGrades(context,termTitle,sorted);updatedAt=System.currentTimeMillis();grades=sorted
+                        message=if(sorted.isEmpty())"暂无成绩" else ""
+                        when(val s=withContext(Dispatchers.IO){JwxtApi.fetchSelectedCourses(context, if(termTitle==JwxtCache.ALL_TERMS)plan.currentTerm() else t)}){
+                            is JwxtApi.ApiResult.Ok->{unpublished=unpublishedCourses(sorted,s.data);JwxtCache.saveUnpublished(context,termTitle,unpublished)}
+                            JwxtApi.ApiResult.Expired->{if(sorted.isNotEmpty())message="未公布成绩列表读取失败：教务登录已失效"}
+                            is JwxtApi.ApiResult.Error->if(sorted.isNotEmpty())message="未公布成绩列表读取失败：${s.message}"
                         }
                     }
                     JwxtApi.ApiResult.Expired->message="教务登录已失效，自动登录未成功，请先打开教务系统重新登录"
@@ -108,16 +134,15 @@ class JwxtDataActivity:HapticActivity(){
             loading=false
         }
     }
-    LaunchedEffect(mode){term=PlanStore.load(context).currentTerm();load()}
-
+    LaunchedEffect(termTitle,mode){loadCache()}
     Column(Modifier.fillMaxSize().background(colors.bg).windowInsetsPadding(WindowInsets.safeDrawing)){
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically){
             TextButton(onClick=onBack){Text("返回",color=colors.accent)}
             Text(title,Modifier.weight(1f),fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
-            TextButton(onClick={load()},enabled=!loading){Text("刷新",color=colors.accent)}
+            TextButton(onClick={showSettings=true}){Text("设置",color=colors.accent)}
+            TextButton(onClick={refresh()},enabled=!loading){Text("刷新",color=colors.accent)}
         }
-        Text(if(mode=="exams")"${term.title} · 数据来自正方教务（考试查询）" else "全部学期 · 数据来自正方教务（成绩查询）",
-            fontSize=11.sp,color=colors.secondary,modifier=Modifier.padding(horizontal=16.dp))
+        Text("当前学期：$termTitle · 更新时间：${JwxtCache.updatedText(updatedAt)}",fontSize=11.sp,color=colors.secondary,modifier=Modifier.padding(horizontal=16.dp))
         if(loading)LinearProgressIndicator(Modifier.fillMaxWidth().padding(top=6.dp),color=colors.accent)
         if(message.isNotBlank()){
             Text(message,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),fontSize=12.sp,
@@ -130,13 +155,54 @@ class JwxtDataActivity:HapticActivity(){
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=14.dp).padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(mode=="exams"){
-                exams.forEach{exam->ExamCard(exam,colors)}
+                Button(onClick={refresh()},enabled=!loading,modifier=Modifier.fillMaxWidth()){Text("一键识别考试安排")}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
+                    TextButton(onClick={showManual=true}){Text("手动添加考试",color=colors.accent)}
+                }
+                val all=(autoExams+manualExams).sortedBy{JwxtCache.examDay(it.time)?:Long.MAX_VALUE}
+                val upcoming=all.filterNot{JwxtCache.isExamEnded(it.time)}
+                val ended=all.filter{JwxtCache.isExamEnded(it.time)}
+                if(upcoming.isNotEmpty()){
+                    Text("待考",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
+                    upcoming.forEach{ExamCard(it,colors,ended=false)}
+                }
+                if(ended.isNotEmpty()){
+                    Text("已结束",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.secondary)
+                    ended.forEach{ExamCard(it,colors,ended=true)}
+                }
+                if(all.isEmpty()&&!loading)Text("暂无考试安排",fontSize=13.sp,color=colors.secondary,modifier=Modifier.padding(vertical=20.dp))
             }else{
                 if(grades.isNotEmpty())GpaSummary(grades,colors)
-                if(!loading)UnpublishedSection(unpublished,unpublishedStatus,colors)
+                if(updatedAt>0L)UnpublishedSection(unpublished,"",colors)
                 grades.forEach{grade->GradeCard(grade,colors)}
             }
         }
+    }
+    if(showSettings){
+        AlertDialog(onDismissRequest={showSettings=false},title={Text("切换学期")},
+            text={Column{termList.forEach{name->
+                Row(Modifier.fillMaxWidth().clickable{termTitle=name;showSettings=false}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                    RadioButton(selected=termTitle==name,onClick={termTitle=name;showSettings=false})
+                    Text(name)
+                }
+            }}},
+            confirmButton={TextButton(onClick={showSettings=false}){Text("关闭")}})
+    }
+    if(showManual){
+        AlertDialog(onDismissRequest={showManual=false},title={Text("手动添加考试")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                OutlinedTextField(manualTitle,{manualTitle=it},Modifier.fillMaxWidth(),label={Text("科目名称")},singleLine=true)
+                OutlinedTextField(manualTime,{manualTime=it},Modifier.fillMaxWidth(),label={Text("日期时间，如 2026-12-30 09:00")},singleLine=true)
+                OutlinedTextField(manualLocation,{manualLocation=it},Modifier.fillMaxWidth(),label={Text("考试地点")},singleLine=true)
+                OutlinedTextField(manualNote,{manualNote=it},Modifier.fillMaxWidth(),label={Text("其他说明")},singleLine=true)
+            }},
+            confirmButton={TextButton(onClick={
+                if(manualTitle.isNotBlank()&&manualTime.isNotBlank()){
+                    JwxtCache.addManualExam(context,termTitle,JwxtApi.Exam(manualTitle.trim(),manualTime.trim(),manualLocation.trim(),"","","",manualNote.trim()))
+                    manualTitle="";manualTime="";manualLocation="";manualNote="";showManual=false;loadCache();message="已手动添加考试"
+                }
+            }){Text("保存")}},
+            dismissButton={TextButton(onClick={showManual=false}){Text("取消")}})
     }
 }
 
@@ -215,13 +281,21 @@ private fun calculateGpa(grades:List<JwxtApi.Grade>):GpaStats{
     }
 }
 
-@Composable private fun ExamCard(e:JwxtApi.Exam,colors:JwxtDataColors){
-    Surface(shape=RoundedCornerShape(14.dp),color=colors.surface,tonalElevation=1.dp,modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            Text(e.title,fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.fg,maxLines=2,overflow=TextOverflow.Ellipsis)
-            if(e.time.isNotBlank())Text("时间：${e.time}",fontSize=12.sp,color=colors.fg)
+@Composable private fun ExamCard(e:JwxtApi.Exam,colors:JwxtDataColors,ended:Boolean){
+    val fg=if(ended)colors.secondary else colors.fg
+    val accent=if(ended)colors.secondary else colors.accent
+    val bg=if(ended)colors.surface.copy(alpha=.55f) else colors.surface
+    val days=JwxtCache.daysUntilExam(e.time)
+    val badge=if(ended)"已结束" else if(days==null)"" else if(days==0)"今天" else "${days}天后"
+    Surface(shape=RoundedCornerShape(16.dp),color=bg,tonalElevation=if(ended)0.dp else 1.dp,modifier=Modifier.fillMaxWidth()){
+        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(verticalAlignment=Alignment.Top){
+                Text(e.title,Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=fg,maxLines=2,overflow=TextOverflow.Ellipsis)
+                if(badge.isNotBlank())Text(badge,fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=accent,modifier=Modifier.padding(start=8.dp))
+            }
+            if(e.time.isNotBlank())Text("时间：${e.time}",fontSize=12.sp,color=fg)
             val place=listOf(if(e.location.isNotBlank())"地点 ${e.location}" else "",if(e.seat.isNotBlank())"座位 ${e.seat}" else "").filter{it.isNotBlank()}.joinToString(" · ")
-            if(place.isNotBlank())Text(place,fontSize=12.sp,color=colors.fg)
+            if(place.isNotBlank())Text(place,fontSize=12.sp,color=fg)
             val meta=listOf(e.examName,if(e.teacher.isNotBlank())"教师 ${e.teacher}" else "",e.note).filter{it.isNotBlank()}.joinToString(" · ")
             if(meta.isNotBlank())Text(meta,fontSize=11.sp,color=colors.secondary)
         }

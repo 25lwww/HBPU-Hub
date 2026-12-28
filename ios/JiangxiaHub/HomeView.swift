@@ -106,6 +106,7 @@ struct HomeView: View {
     @State private var xtUndoId: String?
     @State private var xtUndoTitle = ""
     @StateObject private var weather = WeatherIOSStore()
+    @ObservedObject private var jwxtCache = JwxtCacheIOS.shared
     @AppStorage("home_xt_expanded") private var xtExpanded = true
     @AppStorage("home_guide_expanded") private var guideExpanded = true
 
@@ -119,6 +120,8 @@ struct HomeView: View {
         let weekday = HubDate.weekday(today)
         let nowMin = HubTimes.minutes(HubTimes.text({ let c = HubDate.cal.dateComponents([.hour, .minute], from: Date()); return (c.hour ?? 0) * 60 + (c.minute ?? 0) }()))
         let nextId = todayLessons.filter { HubTimes.minutes(HubTimes.start($0.first)) > nowMin }.sorted { $0.first < $1.first }.first?.id
+        let nearestExam = jwxtCache.nextExam(term: plan.currentTerm())
+        let examDays = nearestExam.flatMap { jwxtCache.daysUntil($0.time) }
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -150,7 +153,7 @@ struct HomeView: View {
 
                 SectionHeader(title: "今日课程", action: "查看课表", onAction: { router.tab = 1 }, palette: palette)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("今天有 \(todayLessons.count) 门课")
+                    Text("今天有 \(todayLessons.count) 门课" + ((nearestExam != nil && examDays != nil) ? " / 还有\(max(0, examDays!))天考试" : ""))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(palette.accent)
                     if todayLessons.isEmpty {

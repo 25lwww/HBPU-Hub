@@ -67,36 +67,71 @@ struct JwxtDataView: View {
     @Environment(\.colorScheme) private var scheme
     let mode: JwxtDataMode
     @Environment(\.presentationMode) private var presentation
+    @ObservedObject private var cache = JwxtCacheIOS.shared
 
     @State private var loading = false
     @State private var message = ""
     @State private var grades: [JwxtApiIOS.Grade] = []
-    @State private var exams: [JwxtApiIOS.Exam] = []
     @State private var unpublished: [JwxtApiIOS.SelectedCourse] = []
-    @State private var unpublishedStatus = ""
-    @State private var term: Term = PlanStore.shared.plan.currentTerm()
+    @State private var autoExams: [JwxtApiIOS.Exam] = []
+    @State private var manualExams: [JwxtApiIOS.Exam] = []
+    @State private var updatedAt = 0.0
+    @State private var termTitle = PlanStore.shared.plan.currentTerm().title
+    @State private var showSettings = false
+    @State private var showManual = false
+    @State private var manualTitle = ""
+    @State private var manualTime = ""
+    @State private var manualLocation = ""
+    @State private var manualNote = ""
+
+    private var termList: [String] {
+        let terms = store.plan.terms.map { $0.title }
+        return mode == .grades ? terms + [JwxtCacheIOS.ALL_TERMS] : terms
+    }
+    private func selectedTerm() -> Term {
+        if termTitle == JwxtCacheIOS.ALL_TERMS { return store.plan.currentTerm() }
+        return store.plan.terms.first { $0.title == termTitle } ?? store.plan.currentTerm()
+    }
 
     var body: some View {
         let palette = HubPalette.resolve(theme: store.plan.theme, scheme: scheme)
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Button("返回") { presentation.wrappedValue.dismiss() }
-                        .font(.system(size: 15))
-                        .foregroundColor(palette.accent)
+                    Button("返回") { presentation.wrappedValue.dismiss() }.font(.system(size: 15)).foregroundColor(palette.accent)
                     Spacer()
                     Text(mode.title).font(.system(size: 18, weight: .semibold)).foregroundColor(palette.fg)
                     Spacer()
-                    Button("刷新") { load() }.font(.system(size: 15)).foregroundColor(palette.accent).disabled(loading)
+                    Button("设置") { showSettings = true }.font(.system(size: 14)).foregroundColor(palette.accent)
+                    Button("刷新") { refresh() }.font(.system(size: 14)).foregroundColor(palette.accent).disabled(loading)
                 }
-                Text(mode == .exams ? "\(term.title) · 数据来自正方教务" : "全部学期 · 数据来自正方教务")
+                Text("当前学期：\(termTitle) · 更新时间：\(cache.updatedText(updatedAt))")
                     .font(.system(size: 11)).foregroundColor(palette.secondary)
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 if !message.isEmpty {
                     Text(message).font(.system(size: 12))
                         .foregroundColor(message.contains("失败") || message.contains("失效") ? Color(hex: 0xD64545) : palette.secondary)
                 }
-                if mode == .grades {
+                if mode == .exams {
+                    Button("一键识别考试安排") { refresh() }.font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(palette.accent).foregroundColor(.white).cornerRadius(12).disabled(loading)
+                    HStack { Spacer(); Button("手动添加考试") { showManual = true }.font(.system(size: 13)).foregroundColor(palette.accent) }
+                    let all = (autoExams + manualExams).sorted { (cache.examDate($0.time) ?? .distantFuture) < (cache.examDate($1.time) ?? .distantFuture) }
+                    let upcoming = all.filter { !cache.isEnded($0.time) }
+                    let ended = all.filter { cache.isEnded($0.time) }
+                    if !upcoming.isEmpty {
+                        Text("待考").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.fg)
+                        ForEach(upcoming) { e in examCard(e, palette: palette, ended: false) }
+                    }
+                    if !ended.isEmpty {
+                        Text("已结束").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.secondary)
+                        ForEach(ended) { e in examCard(e, palette: palette, ended: true) }
+                    }
+                    if all.isEmpty && !loading {
+                        Text("暂无考试安排").font(.system(size: 13)).foregroundColor(palette.secondary).padding(.vertical, 18)
+                    }
+                } else {
                     if !grades.isEmpty {
                         let s = gpaSummary(grades)
                         VStack(alignment: .leading, spacing: 6) {
@@ -111,34 +146,73 @@ struct JwxtDataView: View {
                             Text("仅统计百分制成绩 ≥60 的课程；按课程代码去重。").font(.system(size: 11)).foregroundColor(palette.secondary)
                         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(14)
                     }
-                    if !loading {
+                    if updatedAt > 0 && !loading {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(unpublished.isEmpty ? "未公布成绩" : "未公布成绩（\(unpublished.count)）")
                                 .font(.system(size: 14, weight: .semibold)).foregroundColor(palette.fg)
-                            if !unpublishedStatus.isEmpty {
-                                Text(unpublishedStatus).font(.system(size: 12)).foregroundColor(Color(hex: 0xD64545))
-                            } else if unpublished.isEmpty {
-                                Text("暂无未公布成绩").font(.system(size: 12)).foregroundColor(palette.secondary)
-                            } else {
-                                ForEach(unpublished) { sc in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(sc.title).font(.system(size: 13, weight: .medium)).foregroundColor(palette.fg)
-                                        Text([sc.teacher, sc.className].filter { !$0.isEmpty }.joined(separator: " · "))
-                                            .font(.system(size: 11)).foregroundColor(palette.secondary)
-                                    }
+                            if unpublished.isEmpty { Text("暂无未公布成绩").font(.system(size: 12)).foregroundColor(palette.secondary) }
+                            else { ForEach(unpublished) { sc in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(sc.title).font(.system(size: 13, weight: .medium)).foregroundColor(palette.fg)
+                                    Text([sc.teacher, sc.className].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.system(size: 11)).foregroundColor(palette.secondary)
                                 }
-                            }
+                            } }
                         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(14)
                     }
                     ForEach(grades) { g in gradeCard(g, palette: palette) }
-                } else {
-                    ForEach(exams) { e in examCard(e, palette: palette) }
                 }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            }.padding(.horizontal, 16).padding(.vertical, 10)
         }
         .background(palette.bg.ignoresSafeArea())
-        .onAppear { term = store.plan.currentTerm(); load() }
+        .onAppear { termTitle = store.plan.currentTerm().title; loadCache() }
+        .onChange(of: termTitle) { _ in loadCache() }
+        .sheet(isPresented: $showSettings) {
+            NavigationView {
+                List {
+                    ForEach(termList, id: \.self) { name in
+                        Button { termTitle = name; showSettings = false } label: {
+                            HStack {
+                                Text(name).foregroundColor(palette.fg)
+                                Spacer()
+                                if termTitle == name { Image(systemName: "checkmark").foregroundColor(palette.accent) }
+                            }
+                        }
+                    }
+                }.navigationTitle("切换学期").navigationBarTitleDisplayMode(.inline)
+                .navigationBarItems(trailing: Button("关闭") { showSettings = false })
+            }
+        }
+        .sheet(isPresented: $showManual) {
+            NavigationView {
+                Form {
+                    Section(header: Text("手动添加考试（刷新自动识别不会覆盖）")) {
+                        TextField("科目名称", text: $manualTitle)
+                        TextField("日期时间，如 2026-12-30 09:00", text: $manualTime)
+                        TextField("考试地点", text: $manualLocation)
+                        TextField("其他说明", text: $manualNote)
+                    }
+                    Button("保存") {
+                        if !manualTitle.trimmingCharacters(in: .whitespaces).isEmpty && !manualTime.trimmingCharacters(in: .whitespaces).isEmpty {
+                            cache.addManualExam(termTitle, JwxtApiIOS.Exam(title: manualTitle.trimmingCharacters(in: .whitespaces), time: manualTime.trimmingCharacters(in: .whitespaces), location: manualLocation, seat: "", examName: "", teacher: "", note: manualNote))
+                            manualTitle = ""; manualTime = ""; manualLocation = ""; manualNote = ""
+                            showManual = false; loadCache(); message = "已手动添加考试"
+                        }
+                    }
+                }.navigationTitle("手动添加考试").navigationBarTitleDisplayMode(.inline)
+                .navigationBarItems(leading: Button("取消") { showManual = false })
+            }
+        }
+    }
+
+    private func loadCache() {
+        if mode == .exams {
+            let s = cache.exams(termTitle); autoExams = s.items; updatedAt = s.updatedAt; manualExams = cache.manualExams(termTitle)
+            message = (s.items.isEmpty && manualExams.isEmpty && s.updatedAt <= 0) ? "暂无缓存，点击「一键识别考试安排」" : ""
+        } else {
+            let s = cache.grades(termTitle); grades = s.items; updatedAt = s.updatedAt; unpublished = cache.unpublished(termTitle)
+            message = s.updatedAt <= 0 ? "暂无缓存，点击刷新" : (s.items.isEmpty && unpublished.isEmpty ? "暂无成绩" : "")
+        }
     }
 
     private func gradeCard(_ g: JwxtApiIOS.Grade, palette: HubPalette) -> some View {
@@ -153,50 +227,58 @@ struct JwxtDataView: View {
                 Spacer()
                 Text(displayScore).font(.system(size: 20, weight: .bold)).foregroundColor(palette.accent).lineLimit(1)
             }
-            let meta1 = ["学分 \(g.credit.isEmpty ? "--" : g.credit)", "绩点 \(g.gpa.isEmpty ? "--" : g.gpa)", g.teacher.isEmpty ? "" : "教师 \(g.teacher)"]
-                .filter { !$0.isEmpty }.joined(separator: " · ")
+            let meta1 = ["学分 \(g.credit.isEmpty ? "--" : g.credit)", "绩点 \(g.gpa.isEmpty ? "--" : g.gpa)", g.teacher.isEmpty ? "" : "教师 \(g.teacher)"].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta1.isEmpty { Text(meta1).font(.system(size: 11)).foregroundColor(palette.secondary) }
-            let meta2 = [g.time.isEmpty ? "" : "提交时间 \(g.time)", g.submitter.isEmpty ? "" : "提交人 \(g.submitter)"]
-                .filter { !$0.isEmpty }.joined(separator: " · ")
+            let meta2 = [g.time.isEmpty ? "" : "提交时间 \(g.time)", g.submitter.isEmpty ? "" : "提交人 \(g.submitter)"].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta2.isEmpty { Text(meta2).font(.system(size: 11)).foregroundColor(palette.secondary) }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(14)
     }
 
-    private func examCard(_ e: JwxtApiIOS.Exam, palette: HubPalette) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(e.title).font(.system(size: 14, weight: .semibold)).foregroundColor(palette.fg)
-            if !e.time.isEmpty { Text("时间：\(e.time)").font(.system(size: 12)).foregroundColor(palette.fg) }
-            let place = [e.location.isEmpty ? "" : "地点 \(e.location)", e.seat.isEmpty ? "" : "座位 \(e.seat)"]
-                .filter { !$0.isEmpty }.joined(separator: " · ")
-            if !place.isEmpty { Text(place).font(.system(size: 12)).foregroundColor(palette.fg) }
+    private func examCard(_ e: JwxtApiIOS.Exam, palette: HubPalette, ended: Bool) -> some View {
+        let fg = ended ? palette.secondary : palette.fg
+        let days = cache.daysUntil(e.time)
+        let badge = ended ? "已结束" : (days == nil ? "" : (days == 0 ? "今天" : "\(days!)天后"))
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top) {
+                Text(e.title).font(.system(size: 15, weight: .semibold)).foregroundColor(fg)
+                Spacer()
+                if !badge.isEmpty { Text(badge).font(.system(size: 12, weight: .semibold)).foregroundColor(ended ? palette.secondary : palette.accent) }
+            }
+            if !e.time.isEmpty { Text("时间：\(e.time)").font(.system(size: 12)).foregroundColor(fg) }
+            let place = [e.location.isEmpty ? "" : "地点 \(e.location)", e.seat.isEmpty ? "" : "座位 \(e.seat)"].filter { !$0.isEmpty }.joined(separator: " · ")
+            if !place.isEmpty { Text(place).font(.system(size: 12)).foregroundColor(fg) }
             let meta = [e.examName, e.teacher.isEmpty ? "" : "教师 \(e.teacher)", e.note].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta.isEmpty { Text(meta).font(.system(size: 11)).foregroundColor(palette.secondary) }
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(14)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(ended ? palette.surface.opacity(0.55) : palette.surface).cornerRadius(16)
     }
 
-    private func load() {
+    private func refresh() {
         guard !loading else { return }
-        loading = true; message = "正在查询…"; unpublishedStatus = ""
-        let t = term
+        loading = true; message = "正在查询…"
+        let t = selectedTerm()
         if mode == .exams {
             JwxtApiIOS.fetchExams(term: t) { result in
                 loading = false
                 switch result {
-                case .success(let list): exams = list; message = list.isEmpty ? "暂无考试安排" : ""
+                case .success(let list):
+                    cache.saveExams(termTitle, list); updatedAt = Date().timeIntervalSince1970; autoExams = list; manualExams = cache.manualExams(termTitle)
+                    message = (list.isEmpty && manualExams.isEmpty) ? "暂无考试安排" : "已更新考试安排（自动识别部分已覆盖，手动添加保留）"
                 case .failure(.expired): message = "教务登录已失效，自动登录未成功，请先在教务系统重新登录"
                 case .failure(.message(let msg)): message = "查询失败：\(msg)"
                 }
             }
         } else {
-            JwxtApiIOS.fetchGrades(term: t, allTerms: true) { result in
+            JwxtApiIOS.fetchGrades(term: t, allTerms: termTitle == JwxtCacheIOS.ALL_TERMS) { result in
                 switch result {
                 case .success(let list):
-                    grades = list.sorted { ($0.time.isEmpty ? "1970-01-01 00:00:00" : $0.time) > ($1.time.isEmpty ? "1970-01-01 00:00:00" : $1.time) }
-                    message = list.isEmpty ? "暂无成绩" : ""
+                    let sorted = list.sorted { ($0.time.isEmpty ? "1970-01-01 00:00:00" : $0.time) > ($1.time.isEmpty ? "1970-01-01 00:00:00" : $1.time) }
+                    grades = sorted; cache.saveGrades(termTitle, sorted); updatedAt = Date().timeIntervalSince1970
+                    message = sorted.isEmpty ? "暂无成绩" : ""
                     JwxtApiIOS.fetchSelectedCourses(term: t) { sr in
                         loading = false
-                        if case .success(let selected) = sr { unpublished = unpublishedCourses(grades, selected) }
-                        else if !grades.isEmpty { unpublishedStatus = "未公布成绩列表读取失败" }
+                        if case .success(let selected) = sr { unpublished = unpublishedCourses(sorted, selected); cache.saveUnpublished(termTitle, unpublished) }
+                        else if !sorted.isEmpty { message = "未公布成绩列表读取失败" }
                     }
                 case .failure(.expired):
                     loading = false; message = "教务登录已失效，自动登录未成功，请先在教务系统重新登录"

@@ -627,6 +627,7 @@ class MainActivity:HapticActivity(){
  var studyLoading by remember{mutableStateOf(false)}
  var studyStatus by remember{mutableStateOf("")}
  val homeUi=ctx.getSharedPreferences("home_ui",0)
+ val examCacheVersion=JwxtCache.version.value
  var weather by remember{mutableStateOf(WeatherRepository.cached(ctx))}
  var weatherLoading by remember{mutableStateOf(false)}
  var noticesOpen by remember{mutableStateOf(homeUi.getBoolean("notices_open",true))}
@@ -681,7 +682,9 @@ class MainActivity:HapticActivity(){
   fun lStart(l:Lesson)=runCatching{java.time.LocalTime.parse(if(l.customStart.isNotBlank())l.customStart else times.getOrElse(l.first-1){times.last()}.substringBefore("-"))}.getOrDefault(java.time.LocalTime.MAX)
   val nextId=today.filter{lStart(it).isAfter(nowTime)}.minByOrNull{lStart(it)}?.id
   Surface(shape=RoundedCornerShape(23.dp),color=surface,tonalElevation=1.dp){Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-   Text("今天有 ${today.size} 门课",fontSize=13.sp,color=accent,fontWeight=FontWeight.SemiBold)
+   val nearestExam=JwxtCache.nextExam(ctx,plan.currentTerm())
+   val examDays=nearestExam?.let{JwxtCache.daysUntilExam(it.time)}
+   Text("今天有 ${today.size} 门课"+if(nearestExam!=null&&examDays!=null)" / 还有${examDays.coerceAtLeast(0)}天考试" else "",fontSize=13.sp,color=accent,fontWeight=FontWeight.SemiBold)
    if(today.isEmpty())Text("没有课程安排，留些时间给自己。",color=secondary,fontSize=13.sp)
    today.forEach{l->val st=if(l.customStart.isNotBlank())l.customStart else times.getOrElse(l.first-1){""}.substringBefore("-");val en=if(l.customEnd.isNotBlank())l.customEnd else times.getOrElse(l.last-1){""}.substringAfter("-");Row(Modifier.fillMaxWidth().clickable{onLessonClick(date,l)}.padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.width(88.dp)){Text("${l.first}-${l.last}",color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold);Text("$st-$en",color=secondary,fontSize=10.sp)};Column(Modifier.weight(1f)){Text(l.name,fontSize=14.sp,color=fg,fontWeight=FontWeight.Medium);Text(l.room,fontSize=12.sp,color=secondary)};if(l.id==nextId)Text("下一节课",color=accent,fontSize=10.sp,fontWeight=FontWeight.SemiBold)}}
   }}

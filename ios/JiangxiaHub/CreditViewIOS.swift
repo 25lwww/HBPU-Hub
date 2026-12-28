@@ -161,13 +161,21 @@ struct CreditView: View {
             }.padding(.horizontal, 16).padding(.vertical, 10)
         }
         .background(palette.bg.ignoresSafeArea())
-        .onAppear { term = store.plan.currentTerm(); load() }
+        .onAppear { term = store.plan.currentTerm(); loadCache() }
         .sheet(isPresented: $showSettings) {
             CreditSettingsView(grade: $grade, category: $category, palette: palette) {
                 CreditProfileIOS.save(grade: grade, category: category)
                 recompute(); showSettings = false
             }
         }
+    }
+
+    private func loadCache() {
+        let g = JwxtCacheIOS.shared.grades(JwxtCacheIOS.ALL_TERMS)
+        let c = JwxtCacheIOS.shared.creditCourses()
+        grades = g.items; courses = c.items
+        recompute()
+        message = (g.updatedAt <= 0 && c.items.isEmpty) ? "暂无缓存，点击刷新" : ""
     }
 
     private func load() {
@@ -178,10 +186,15 @@ struct CreditView: View {
             switch result {
             case .success(let list):
                 grades = list
+                JwxtCacheIOS.shared.saveGrades(JwxtCacheIOS.ALL_TERMS, list)
                 JwxtApiIOS.fetchCreditCourses { cr in
                     loading = false
-                    if case .success(let cs) = cr { courses = cs }
+                    if case .success(let cs) = cr {
+                        courses = cs
+                        JwxtCacheIOS.shared.saveCreditCourses(cs)
+                    }
                     recompute()
+                    if message.hasPrefix("正在查询") { message = "" }
                 }
             case .failure(.expired):
                 loading = false; message = "教务登录已失效，自动登录未成功，请先在教务系统重新登录"
