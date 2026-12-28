@@ -1,11 +1,13 @@
 import SwiftUI
+import Foundation
 
 private func qzParseQrSn(_ raw: String) -> String? {
-    let last = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        .components(separatedBy: ",").last?
-        .replacingOccurrences(of: ":", with: "")
-        .uppercased() ?? ""
-    return last.count == 12 && last.allSatisfy { $0.isHexDigit } ? last : nil
+    let pattern = "(?i)(?<![0-9a-f])([0-9a-f]{12})(?![0-9a-f])"
+    guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+    let range = NSRange(raw.startIndex..<raw.endIndex, in: raw)
+    guard let m = regex.matches(in: raw, range: range).last,
+          let r = Range(m.range(at: 1), in: raw) else { return nil }
+    return String(raw[r]).uppercased()
 }
 import UIKit
 import UserNotifications
@@ -725,12 +727,27 @@ struct QizhiHomeView: View {
     }
 
     private func hydrateQrDevice(_ sn: String, base: QzSession) -> QzWaterDevice? {
-        let resolved = resolveDeviceInfo(session: base, candidates: [sn])
+        var map = projectAccounts
+        if map.isEmpty {
+            map = QizhiAPI.projectAccounts(base)
+            DispatchQueue.main.async {
+                for (k, v) in map where self.projectAccounts[k] == nil { self.projectAccounts[k] = v }
+            }
+        }
+        var sessions = [base]
+        for (pid, aid) in map where pid != base.projectId && !aid.isEmpty {
+            sessions.append(base.forProject(pid, accountId: aid))
+        }
+        var resolved: (QzDeviceInfo?, String) = (nil, "")
+        for s in sessions {
+            let r = resolveDeviceInfo(session: s, candidates: [sn])
+            if r.0 != nil { resolved = r; break }
+        }
         guard let info = resolved.0 else { return nil }
         let ledger = resolved.1
-        guard let request = ensureRequest(base: base, projectId: info.projectId, accountId: "") else { return nil }
+        let request: QzSession = ensureRequest(base: base, projectId: info.projectId, accountId: "") ?? sessions.first(where: { $0.projectId == info.projectId }) ?? base
         let order = QizhiAPI.queryUsing(request, sn: info.sn)
-        guard order.apiOk, order.orderNo.isEmpty || order.isOwner else { return nil }
+        let activeOrder = (order.apiOk && order.isOwner) ? order.orderNo : ""
         var keepOrder = ""
         if order.orderNo.isEmpty {
             let saved = ["shower", "drinking"].compactMap { QizhiStore.activeOrder(request, scope: $0) }
@@ -747,8 +764,8 @@ struct QizhiHomeView: View {
                              projectId: info.projectId, smallTypeId: info.smallTypeId,
                              bigTypeId: info.bigTypeId, isBle: info.isBle ?? true,
                              favourite: existing,
-                             activeOrder: order.isOwner ? order.orderNo : keepOrder,
-                             owner: (!order.orderNo.isEmpty && order.isOwner) || !keepOrder.isEmpty,
+                             activeOrder: activeOrder.isEmpty ? keepOrder : activeOrder,
+                             owner: !activeOrder.isEmpty || !keepOrder.isEmpty,
                              ledgerMac: ledger, peripheralId: "",
                              bigTypeName: info.bigTypeName, smallTypeName: info.smallTypeName,
                              accountId: request.accountId, realMac: info.realMac)

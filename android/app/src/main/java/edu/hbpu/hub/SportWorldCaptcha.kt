@@ -74,7 +74,9 @@ private fun swProxyGeetest(url:String):WebResourceResponse?=try{
                                 }.onFailure{status="验证失败：${it.message}"}
                             }}
                         },"AndroidCaptcha")
-                        loadUrl(SW_PAGE_URL)
+                        val html=runCatching{ctx.assets.open("sw_geetest.html").bufferedReader(Charsets.UTF_8).use{it.readText()}}.getOrNull()
+                        if(html!=null)loadDataWithBaseURL("https://appassets.androidplatform.net/",html,"text/html","utf-8",null)
+                        else status="验证页面读取失败"
                     }
                 })
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick=onDismiss){Text("取消")}}

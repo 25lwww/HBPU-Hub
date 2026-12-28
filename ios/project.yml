@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "1.1.2"
-    CURRENT_PROJECT_VERSION: "89"
+    MARKETING_VERSION: "1.1.3"
+    CURRENT_PROJECT_VERSION: "90"
     IPHONEOS_DEPLOYMENT_TARGET: "14.0"
 targets:
   JiangxiaHub:
@@ -35,6 +35,11 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSCameraUsageDescription: 用于扫描趣智饮水设备与胖乖生活设备二维码
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            zwyd.hbpu.edu.cn:
+              NSExceptionAllowsInsecureHTTPLoads: true
+              NSIncludesSubdomains: true
         NSBluetoothAlwaysUsageDescription: 用于连接趣智校园蓝牙水控设备
         NSBluetoothPeripheralUsageDescription: 用于连接趣智校园蓝牙水控设备
         LSApplicationQueriesSchemes:

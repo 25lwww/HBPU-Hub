@@ -29,6 +29,7 @@ fun rememberQrScanLauncher(onResult: (String) -> Unit): () -> Unit {
 /** 趣智设备二维码形如 KLCXKJ-Water,W,<12 位十六进制 SN>；兼容只用 sn 的二维码。 */
 fun parseQizhiQrSn(raw: String): String? {
     val text = raw.trim()
-    val last = text.substringAfterLast(',').trim().replace(":", "").uppercase()
-    return last.takeIf { it.matches(Regex("^[0-9A-F]{12}$")) }
+    // 兼容 KLCXKJ-Water,M,<MAC>、MAC:<MAC> 和只含 12 位十六进制设备码的二维码。
+    return Regex("(?i)(?<![0-9a-f])([0-9a-f]{12})(?![0-9a-f])").findAll(text)
+        .lastOrNull()?.groupValues?.getOrNull(1)?.uppercase()
 }

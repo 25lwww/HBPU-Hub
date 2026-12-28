@@ -133,24 +133,31 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         QizhiStore.saveFavorites(context,base,entries)
         upsertDevice(device.copy(favourite=favourite))
     }
-    suspend fun hydrateDevice(d:WaterDevice,base:QizhiClient.Session):WaterDevice?{
+    suspend fun hydrateDevice(d:WaterDevice,base:QizhiClient.Session,lenient:Boolean=false):WaterDevice?{
+        if(projectAccounts.isEmpty()){
+            val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(emptyMap())}
+            if(map.isNotEmpty())projectAccounts=projectAccounts+map
+        }
+        val sessions=linkedMapOf(base.projectId to base)
+        for((pid,aid) in projectAccounts)sessionFor(pid,aid)?.let{sessions[pid]=it}
         var info:QizhiClient.FullDevice?=null
         var ledger=d.ledgerMac.takeIf{it.isNotBlank()}?:d.mac
-        for(candidate in MacFormat.lookupVariants(d.mac)){
-            val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(base,candidate)}}.getOrNull()?:continue
-            if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;break}
+        var matchedSession:QizhiClient.Session?=null
+        val candidates=(MacFormat.lookupVariants(d.mac)+listOf(d.mac.lowercase(),d.mac.uppercase().chunked(2).joinToString(":"))).distinct()
+        outer@ for(s in sessions.values) for(candidate in candidates){
+            val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(s,candidate)}}.getOrNull()?:continue
+            if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
         }
         val resolved=info?:return null
         if(resolved.projectId.isNotBlank()&&resolved.projectId!=base.projectId&&projectAccounts[resolved.projectId]==null){
             val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(emptyMap())}
             if(map.isNotEmpty())projectAccounts=projectAccounts+map
         }
-        val req=sessionFor(resolved.projectId)
-        if(req==null)return null
-        val order=withContext(Dispatchers.IO){runCatching{QizhiClient.queryUsing(req,resolved.sn)}}.getOrNull()?:return null
-        if(!order.apiOk||(order.orderNo.isNotBlank()&&!order.isOwner))return null
+        val req=sessionFor(resolved.projectId)?:matchedSession?:base
+        val order=withContext(Dispatchers.IO){runCatching{QizhiClient.queryUsing(req,resolved.sn)}}.getOrNull()
+        if(!lenient&&(order==null||!order.apiOk||(order.orderNo.isNotBlank()&&!order.isOwner)))return null
         var keepOrder=""
-        if(order.orderNo.isBlank()){
+        if(order?.orderNo.isNullOrBlank()){
             val saved=listOf(QizhiSection.SHOWER.storageKey,QizhiSection.DRINKING.storageKey)
                 .mapNotNull{QizhiStore.activeOrder(context,req,it)}.firstOrNull{it.optString("sn")==resolved.sn}
             if(saved!=null){
@@ -158,11 +165,12 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
                 if(savedOrder.isNotBlank()&&withContext(Dispatchers.IO){QizhiClient.unsettledPreDeduct(req,resolved.sn,savedOrder)}!=false)keepOrder=savedOrder
             }
         }
+        val active=if(order?.apiOk==true&&order.isOwner)order.orderNo else ""
         return d.copy(name=resolved.name,sn=resolved.sn,id=resolved.id,projectId=resolved.projectId,
             bigTypeId=resolved.bigTypeId,smallTypeId=resolved.smallTypeId,isBle=resolved.isBle?:d.isBle,
             bigTypeName=resolved.bigTypeName,smallTypeName=resolved.smallTypeName,realMac=resolved.realMac,
-            accountId=req.accountId,ledgerMac=ledger,activeOrder=order.orderNo.takeIf{order.isOwner}.orEmpty().ifBlank{keepOrder},
-            owner=order.orderNo.isNotBlank()&&order.isOwner||keepOrder.isNotBlank())
+            accountId=req.accountId,ledgerMac=ledger,activeOrder=active.ifBlank{keepOrder},
+            owner=active.isNotBlank()||keepOrder.isNotBlank())
     }
     fun bindQr(raw:String){
         val base=session?:run{stateOf(selected).status="请先登录趣智校园";return}
@@ -171,7 +179,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val st=stateOf(selected)
         scope.launch{
             st.busy=true;st.status="正在识别二维码设备…"
-            val hydrated=hydrateDevice(WaterDevice("热水器",sn,"","","",0,0,null),base)
+            val hydrated=hydrateDevice(WaterDevice("热水器",sn,"","","",0,0,null),base,true)
             st.busy=false
             if(hydrated==null){st.status="二维码设备查询失败，请确认已登录并属于当前项目";return@launch}
             val favs=QizhiStore.favorites(context,base)

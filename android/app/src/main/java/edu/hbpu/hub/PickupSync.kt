@@ -17,11 +17,20 @@ import org.json.JSONObject
 object PickupSync {
     val supported = listOf(PickupSource.TAOBAO, PickupSource.PDD, PickupSource.SF)
 
-    private fun adapters(c: Context): Map<PickupSource, PlatformAdapter> = linkedMapOf(
-        PickupSource.TAOBAO to TaobaoAdapter(),
-        PickupSource.PDD to PddAdapter(PddAntiContent(c.applicationContext)),
-        PickupSource.SF to SfAdapter()
-    )
+    private var cachedAdapters: Map<PickupSource, PlatformAdapter>? = null
+
+    @Synchronized
+    private fun adapters(c: Context): Map<PickupSource, PlatformAdapter> {
+        cachedAdapters?.let { return it }
+        val app = c.applicationContext
+        val map = linkedMapOf(
+            PickupSource.TAOBAO to TaobaoAdapter(),
+            PickupSource.PDD to PddAdapter(PddAntiContent(app)),
+            PickupSource.SF to SfAdapter()
+        )
+        cachedAdapters = map
+        return map
+    }
 
     fun load(c: Context): MutableMap<PickupSource, PickupCredential> {
         val out = mutableMapOf<PickupSource, PickupCredential>()
