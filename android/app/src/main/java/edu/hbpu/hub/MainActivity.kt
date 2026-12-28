@@ -245,7 +245,7 @@ class MainActivity:HapticActivity(){
    "查看学分"->openCredit(activity)
    "教务系统"->openJwxt(activity)
    "宿舍电量查询"->openDormPower(activity)
-   "网上办事大厅"->{val ok=LifeLinks.openUri(activity,"https://ehall.hbpu.edu.cn/new/index.html");if(!ok)Toast.makeText(activity,"无法打开系统浏览器",Toast.LENGTH_SHORT).show()}
+   "网上办事大厅"->openJwxtTool(activity,"网上办事大厅")
    "智子校园"->Toast.makeText(activity,LifeLinks.openInWechatWeb(activity,LifeLinks.ZHIZI),Toast.LENGTH_LONG).show()
    "成绩查询"->openJwxtData(activity,"grades")
    "考试安排"->openJwxtData(activity,"exams")
@@ -256,6 +256,9 @@ class MainActivity:HapticActivity(){
    "学校官网"->openJwxtTool(activity,"学校官网")
    "第二课堂"->Toast.makeText(activity,LifeLinks.openInWechatWeb(activity,LifeLinks.DEKT),Toast.LENGTH_LONG).show()
    "志愿汇"->activity.startActivity(Intent(activity,ZhiyuanhuiActivity::class.java))
+   "胖乖生活"->activity.startActivity(Intent(activity,PangguaiActivity::class.java))
+   "运动世界"->activity.startActivity(Intent(activity,SportWorldActivity::class.java))
+   "图书馆预约"->activity.startActivity(Intent(activity,LibraryActivity::class.java))
    "学生缴费"->Toast.makeText(activity,LifeLinks.openInWechatWeb(activity,LifeLinks.PAYMENT),Toast.LENGTH_LONG).show()
    "必备指南"->openGuides(activity)
    "快递取件码"->{subOrigin=if(section=="生活")"生活" else "首页";section="快递取件"}
@@ -752,7 +755,7 @@ class MainActivity:HapticActivity(){
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable private fun ShortcutEditor(current:List<String>,close:()->Unit,save:(List<String>)->Unit){
- val allChoices=listOf("趣智校园","快递取件","成绩查询","考试安排","教务系统","宿舍电量查询","网上办事大厅","志愿汇","必备指南")
+ val allChoices=listOf("胖乖生活","趣智校园","快递取件","成绩查询","考试安排","教务系统","宿舍电量查询","网上办事大厅","志愿汇","运动世界","图书馆预约","必备指南")
  var selected by remember{mutableStateOf(current.toSet())}
  var items by remember{mutableStateOf((current.filter{it in allChoices}+allChoices.filter{it !in current}).distinct())}
  var dragging by remember{mutableStateOf<String?>(null)}
@@ -803,6 +806,7 @@ class MainActivity:HapticActivity(){
 }
 
 private fun lifeTone(name:String):Color=when(name){
+ "胖乖生活"->Color(0xFF0EA5E9);"运动世界"->Color(0xFFEF4444);"图书馆预约"->Color(0xFF6366F1)
  "趣智校园"->Color(0xFF3B82F6);"乐校通"->Color(0xFF14B8A6);"快递取件"->Color(0xFFF59E0B)
  "志愿汇"->Color(0xFFEC4899);"成绩查询"->Color(0xFF8B5CF6);"考试安排"->Color(0xFF0EA5E9)
  "查看学分"->Color(0xFF22C55E);"宿舍电量查询"->Color(0xFFE07A2D);"教务系统"->Color(0xFF6366F1)
@@ -815,8 +819,8 @@ private fun lifeTone(name:String):Color=when(name){
  val hc=hubColors(dark)
  val groups=listOf(
   "学习教务" to listOf("成绩查询" to "教务成绩","考试安排" to "教务考试","教务系统" to "选课/查询/教评"),
-  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","网上办事大厅" to "图书检索/校园卡","必备指南" to "地图 / 校历"),
-  "生活工具" to listOf("趣智校园" to "公寓洗澡/1~15号楼","快递取件" to "取件 / 身份码","宿舍电量查询" to "低电预警")
+  "校园服务" to listOf("志愿汇" to "活动 · 签到 · 工时","运动世界" to "跑步记录 / 校园跑","图书馆预约" to "座位预约 / 签到","网上办事大厅" to "图书检索/校园卡","必备指南" to "地图 / 校历"),
+  "生活工具" to listOf("胖乖生活" to "洗衣 / 洗鞋 / 设备查询","趣智校园" to "淋浴 · 饮水","快递取件" to "取件 / 身份码","宿舍电量查询" to "慧新易校 · 低电预警")
  )
  Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=18.dp).padding(bottom=96.dp)){
   Spacer(Modifier.height(18.dp))
@@ -1072,6 +1076,7 @@ private fun lifeTone(name:String):Color=when(name){
 @Composable private fun SettingSwitch(label:String,checked:Boolean,fg:Color,onChange:(Boolean)->Unit){Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f),fontSize=13.sp,color=fg);Switch(checked,onChange)}}
 
 internal fun serviceIcon(service:String)=when(service){
+ "胖乖生活"->"life_pay";"运动世界"->"chart";"图书馆预约"->"book";
  "趣智校园"->"life_qz";"快递取件","快递取件码"->"life_express";"乐校通"->"life_lxt";"图书馆"->"book";"宿舍购电"->"life_power";"故障报修"->"life_repair";"宿舍电费"->"life_power";"校园网"->"wifi";"校园卡"->"card";"教务系统"->"life_jwxt";"网上办事大厅"->"life_hall";"学校官网"->"life_web";"第二课堂"->"life_second";"志愿汇"->"life_volunteer";"查看学分"->"life_credit";"宿舍电量查询"->"life_power";"智子校园"->"life_zhizi";"学生缴费"->"life_pay";"必备指南"->"life_guide";"成绩查询"->"chart";"考试安排"->"exam";"空教室"->"room";else->"tools"
 }
 

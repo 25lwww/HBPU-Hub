@@ -54,14 +54,11 @@ fun hubColors(dark:Boolean):HubColors=if(dark)HubColors(
 
 @Composable fun HubWeatherMini(weather:HubWeather?,loading:Boolean,colors:HubColors,haze:HazeState,modifier:Modifier=Modifier,onClick:()->Unit={}){
     HubGlassCard(colors,modifier.hazeEffect(haze,HazeStyle(backgroundColor=colors.surface.copy(alpha=if(colors.dark)0.30f else 0.20f),blurRadius=16.dp,tints=emptyList())),radius=18,onClick=onClick){
-        Column(Modifier.padding(horizontal=10.dp,vertical=6.dp),horizontalAlignment=androidx.compose.ui.Alignment.End){
-            Text("黄石市下陆区",fontSize=8.sp,color=colors.secondary)
-            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                Text(if(weather==null)"☁" else when(weather.code){0->"☀";1,2->"⛅";45,48->"☁";else->"🌧"},fontSize=18.sp)
-                Spacer(Modifier.width(4.dp))
-                val t=weather?.let{ if(kotlin.math.abs(it.temperature)<0.05)0.0 else it.temperature }
-                Text(if(weather!=null)String.format(java.util.Locale.US,"%.0f°",t) else if(loading)"…" else "--",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
-            }
+        Row(Modifier.padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+            Text(if(weather==null)"☁" else when(weather.code){0->"☀";1,2->"⛅";45,48->"☁";else->"🌧"},fontSize=18.sp)
+            Spacer(Modifier.width(4.dp))
+            val t=weather?.let{ if(kotlin.math.abs(it.temperature)<0.05)0.0 else it.temperature }
+            Text(if(weather!=null)String.format(java.util.Locale.US,"%.0f°",t) else if(loading)"…" else "--",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
         }
     }
 }
@@ -70,7 +67,7 @@ fun hubColors(dark:Boolean):HubColors=if(dark)HubColors(
     HubGlassCard(colors,modifier.fillMaxWidth(),radius=24){
         Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
             Column(Modifier.weight(1f)){
-                Text("黄石市下陆区 · 晴空",fontSize=12.sp,color=colors.secondary)
+                Text("湖北理工学院 · 晴空",fontSize=12.sp,color=colors.secondary)
                 Spacer(Modifier.height(4.dp))
                 if(weather!=null){
                     Text(String.format(java.util.Locale.US,"%.0f°",weather.temperature),fontSize=32.sp,fontWeight=FontWeight.Bold,color=colors.fg)

@@ -116,6 +116,10 @@ class JwxtToolActivity:HapticActivity(){
     // 先恢复上次会话并探活：有效直接进教务首页，失效回统一认证登录页。
     LaunchedEffect(web,name,url){
         val view=web?:return@LaunchedEffect
+        if(name=="网上办事大厅"){
+            autoReloginArmed=JwxtStore.loadCredentials(context)!=null
+            autoReloginTried=false
+        }
         if(name=="教务系统"){
             val header=JwxtSession.cookieHeader(context,JwxtSession.PROBE_URL)
             if(header.isNotBlank()){
@@ -163,6 +167,19 @@ class JwxtToolActivity:HapticActivity(){
                             }
                             override fun onPageFinished(view:WebView,pageUrl:String){
                                 title=(if(pageUrl.contains("authserver")||pageUrl.contains("cas.hbpu.edu.cn"))"统一身份认证" else name)
+                                if(name=="网上办事大厅"){
+                                    when{
+                                        pageUrl.contains("cas.hbpu.edu.cn")->{
+                                            if(JwxtStore.loadCredentials(context)==null)message="请完成统一认证登录（登录后会自动返回办事大厅）"
+                                            else{
+                                                if(!autoReloginArmed){autoReloginArmed=true;autoReloginTried=false}
+                                                if(autoReloginTried){autoReloginArmed=false;message="自动登录未成功（可能需要验证码），请手动登录"}
+                                                else maybeAutoLogin(view)
+                                            }
+                                        }
+                                        pageUrl.contains("ehall.hbpu.edu.cn")->{autoReloginArmed=false;autoReloginTried=false;message="网上办事大厅已打开"}
+                                    }
+                                }
                                 if(name=="教务系统"){
                                     when{
                                         pageUrl.contains("login_slogin.html")->{autoReloginArmed=true;autoReloginTried=false;message="教务登录已失效，正在尝试自动登录…";view.loadUrl(JwxtSession.AUTH_LOGIN_URL)}

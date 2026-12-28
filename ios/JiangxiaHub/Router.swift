@@ -13,6 +13,9 @@ enum HubSheet: Identifiable {
     case credit
     case dormPower
     case lexSettings
+    case pangguai
+    case sportWorld
+    case library
 
     var id: String {
         switch self {
@@ -27,6 +30,9 @@ enum HubSheet: Identifiable {
         case .credit: return "credit"
         case .dormPower: return "dormPower"
         case .lexSettings: return "lexSettings"
+        case .pangguai: return "pangguai"
+        case .sportWorld: return "sportWorld"
+        case .library: return "library"
         }
     }
 }
@@ -51,6 +57,9 @@ struct HubSheetView: View {
         case .credit: CreditView()
         case .dormPower: DormPowerView()
         case .lexSettings: LexiaotongSettingsView()
+        case .pangguai: PangguaiView()
+        case .sportWorld: SportWorldView()
+        case .library: LibraryView()
         }
         }
         .onAppear { applyHubBarAppearanceDeferred(hubBarPalette(store.plan.theme)) }
@@ -104,12 +113,14 @@ final class HubRouter: ObservableObject {
         case "快递取件", "快递取件码": sheet = .express
         case "必备指南": sheet = .guides
         case "教务系统": sheet = .jwxtLogin
-        case "网上办事大厅":
-            if let url = URL(string: "https://ehall.hbpu.edu.cn/new/index.html") { UIApplication.shared.open(url) }
+        case "网上办事大厅": sheet = .jwxtTool("网上办事大厅")
         case "学校官网": sheet = .jwxtTool("学校官网")
         case "成绩查询": sheet = .jwxtGrades
         case "考试安排": sheet = .jwxtExams
         case "志愿汇": sheet = .zhiyuanhui
+        case "胖乖生活": sheet = .pangguai
+        case "运动世界": sheet = .sportWorld
+        case "图书馆预约": sheet = .library
         case "查看学分": sheet = .credit
         case "宿舍电量查询": sheet = .dormPower
         case "智子校园": showToast(LifeLinks.openInWechatWeb(LifeLinks.ZHIZI))

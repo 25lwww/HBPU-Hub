@@ -24,7 +24,7 @@ enum HitokotoClient {
     }
 }
 
-let hubAllServices = ["趣智校园", "快递取件", "宿舍电量查询", "成绩查询", "考试安排", "志愿汇", "教务系统", "网上办事大厅", "第二课堂", "必备指南", "宿舍购电", "故障报修"]
+let hubAllServices = ["胖乖生活", "趣智校园", "快递取件", "宿舍电量查询", "成绩查询", "考试安排", "志愿汇", "运动世界", "图书馆预约", "教务系统", "网上办事大厅", "第二课堂", "必备指南", "宿舍购电", "故障报修"]
 
 struct QuickServiceEditorView: View {
     let current: [String]
@@ -134,19 +134,13 @@ struct HomeView: View {
                         Spacer(minLength: 0)
                         Button(action: { weather.refresh() }) {
                             if let w = weather.info {
-                                VStack(spacing: 0) {
-                                    Text("黄石市下陆区").font(.system(size: 8)).foregroundColor(palette.secondary)
-                                    Text("\(w.icon) \(String(format: "%.0f", w.temperature))°")
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundColor(palette.fg)
-                                }
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(palette.surface).cornerRadius(14)
+                                Text("\(w.icon) \(String(format: "%.0f", w.temperature))°")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(palette.fg)
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(palette.surface).cornerRadius(14)
                             } else {
-                                VStack(spacing: 0) {
-                                    Text("黄石市下陆区").font(.system(size: 8)).foregroundColor(palette.secondary)
-                                    Text("--").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.secondary)
-                                }
+                                Text("--").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.secondary)
                             }
                         }.buttonStyle(PlainButtonStyle())
                     }

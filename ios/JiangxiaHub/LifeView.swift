@@ -2,6 +2,9 @@ import SwiftUI
 
 func serviceSymbol(_ name: String) -> String {
     switch name {
+    case "胖乖生活": return "washer.fill"
+    case "运动世界": return "figure.run"
+    case "图书馆预约": return "book.closed.fill"
     case "趣智校园": return "drop.fill"
     case "快递取件", "快递取件码": return "shippingbox.fill"
     case "乐校通": return "drop.triangle.fill"
@@ -25,6 +28,9 @@ func serviceSymbol(_ name: String) -> String {
 
 private func lifeTone(_ name: String) -> Color {
     switch name {
+    case "胖乖生活": return Color(hex: 0x0EA5E9)
+    case "运动世界": return Color(hex: 0xEF4444)
+    case "图书馆预约": return Color(hex: 0x6366F1)
     case "趣智校园": return Color(hex: 0x3B82F6)
     case "乐校通": return Color(hex: 0x14B8A6)
     case "快递取件": return Color(hex: 0xF59E0B)
@@ -89,8 +95,8 @@ struct LifeView: View {
 
     private let groups: [(String, [(String, String)])] = [
         ("学习教务", [("成绩查询", "教务成绩"), ("考试安排", "教务考试"), ("教务系统", "选课/查询/教评")]),
-        ("校园服务", [("志愿汇", "活动 · 签到 · 工时"), ("网上办事大厅", "图书检索/校园卡"), ("必备指南", "地图 / 校历")]),
-        ("生活工具", [("趣智校园", "公寓洗澡/1~15号楼"), ("快递取件", "取件 / 身份码"), ("宿舍电量查询", "低电预警")])
+        ("校园服务", [("志愿汇", "活动 · 签到 · 工时"), ("运动世界", "跑步记录 / 校园跑"), ("图书馆预约", "座位预约 / 签到"), ("网上办事大厅", "图书检索/校园卡"), ("必备指南", "地图 / 校历")]),
+        ("生活工具", [("胖乖生活", "洗衣 / 洗鞋 / 设备查询"), ("趣智校园", "淋浴 · 饮水"), ("快递取件", "取件 / 身份码"), ("宿舍电量查询", "慧新易校 · 低电预警")])
     ]
 
     var body: some View {

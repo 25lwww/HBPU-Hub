@@ -12,6 +12,13 @@ struct DormPowerView: View {
     @State private var areaId = ""
     @State private var buildId = ""
     @State private var unitId = ""
+    @State private var areaName = ""
+    @State private var buildName = ""
+    @State private var hxSession = HuiXinStore.loadSession()
+    @State private var hxUser = ""
+    @State private var hxPass = ""
+    @State private var hxLoginBusy = false
+    @State private var hxLoginMsg = ""
     @State private var roomName = DormPowerStoreIOS.roomName
     @State private var roomVerify = DormPowerStoreIOS.roomVerify
     @State private var reading: DormReading? = DormPowerStoreIOS.cached()
@@ -40,7 +47,9 @@ struct DormPowerView: View {
                 }
                 if !message.isEmpty { Text(message).font(.system(size: 12)).foregroundColor(message.contains("失败") ? Color(hex: 0xD64545) : palette.secondary) }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
-                if roomVerify.isEmpty || rebind {
+                if hxSession == nil {
+                    loginCard(palette)
+                } else if roomVerify.isEmpty || rebind {
                     treeCard(palette)
                 } else {
                     boundCard(palette)
@@ -51,24 +60,38 @@ struct DormPowerView: View {
         }
         .background(palette.bg.ignoresSafeArea())
         .onAppear {
-            if roomVerify.isEmpty || rebind { loadAreas() }
-            else if reading == nil { refresh() }
+            if hxSession != nil {
+                if roomVerify.isEmpty || rebind { loadAreas() }
+                else if reading == nil { refresh() }
+            }
         }
-        .onChange(of: rebind) { _ in if rebind && areas.isEmpty { loadAreas() } }
+        .onChange(of: rebind) { _ in if rebind && areas.isEmpty && hxSession != nil { loadAreas() } }
         .onChange(of: roomVerify) { _ in if !roomVerify.isEmpty && reading == nil && !loading { refresh() } }
         .sheet(isPresented: $showSettings) { settingsSheet(palette) }
     }
 
     private func treeCard(_ palette: HubPalette) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("选择缴费房间").font(.system(size: 15, weight: .semibold)).foregroundColor(palette.fg)
-            Text("缴费单位：福建江夏学院 · 项目：电费支出（云缴费）").font(.system(size: 12)).foregroundColor(palette.secondary)
-            Text("按 主校区 → 楼栋 → 单元/楼层 → 房间 选择；无需登录账号。").font(.system(size: 11)).foregroundColor(palette.secondary)
-            nodeList("校区", areas, selected: areaId, palette: palette) { areaId = $0.id; buildings = []; units = []; rooms = []; loadBuildings($0.id) }
-            if !areaId.isEmpty { nodeList("楼栋", buildings, selected: buildId, palette: palette) { buildId = $0.id; units = []; rooms = []; loadUnits(areaId, $0.id) } }
-            if !buildId.isEmpty { nodeList("单元/楼层", units, selected: unitId, palette: palette) { unitId = $0.id; rooms = []; loadRooms(areaId, buildId, $0.id) } }
-            if !unitId.isEmpty { nodeList("房间", rooms, selected: "", palette: palette) { chooseRoom($0) } }
+            Text("选择宿舍房间").font(.system(size: 15, weight: .semibold)).foregroundColor(palette.fg)
+            Text("慧新易校 · 电费查询").font(.system(size: 12)).foregroundColor(palette.secondary)
+            Text("按 校区 → 楼栋 → 房间 选择；切换后自动重新查询。").font(.system(size: 11)).foregroundColor(palette.secondary)
+            nodeList("校区", areas, selected: areaId, palette: palette) { areaName = $0.name; areaId = $0.id; buildings = []; rooms = []; loadBuildings($0.id) }
+            if !areaId.isEmpty { nodeList("楼栋", buildings, selected: buildId, palette: palette) { buildName = $0.name; buildId = $0.id; rooms = []; loadRooms(areaId, $0.id) } }
+            if !buildId.isEmpty { nodeList("房间", rooms, selected: "", palette: palette) { chooseRoom($0) } }
             if !roomVerify.isEmpty { Button("取消更换") { rebind = false }.font(.system(size: 13)).foregroundColor(palette.accent) }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(16)
+    }
+
+    private func loginCard(_ palette: HubPalette) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text("慧新易校登录").font(.system(size: 15, weight: .semibold)).foregroundColor(palette.fg)
+            Text("宿舍电量查询已接入慧新易校。账号一般为学号，密码一般为身份证后六位；登录后按校区、楼栋、房间选择。")
+                .font(.system(size: 11)).foregroundColor(palette.secondary)
+            TextField("学号", text: $hxUser).textFieldStyle(RoundedBorderTextFieldStyle()).disabled(hxLoginBusy)
+            SecureField("密码", text: $hxPass).textFieldStyle(RoundedBorderTextFieldStyle()).disabled(hxLoginBusy)
+            Button(hxLoginBusy ? "登录中…" : "登录慧新易校") { doLogin() }
+                .font(.system(size: 14, weight: .medium)).foregroundColor(palette.accent).disabled(hxLoginBusy)
+            if !hxLoginMsg.isEmpty { Text(hxLoginMsg).font(.system(size: 12)).foregroundColor(palette.secondary) }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(16)
     }
 
@@ -96,7 +119,7 @@ struct DormPowerView: View {
                 Spacer()
                 Button("更换房间") { rebind = true; areas = []; buildings = []; units = []; rooms = [] }.font(.system(size: 13)).foregroundColor(palette.accent)
             }
-            Text("缴费单位：福建江夏学院 · 项目：电费支出（云缴费）").font(.system(size: 11)).foregroundColor(palette.secondary)
+            Text("慧新易校 · 宿舍电费").font(.system(size: 11)).foregroundColor(palette.secondary)
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(16)
     }
 
@@ -175,18 +198,45 @@ struct DormPowerView: View {
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(palette.surface).cornerRadius(16)
     }
 
+    private func doLogin() {
+        let u = hxUser.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !u.isEmpty, !hxPass.isEmpty else { hxLoginMsg = "请输入学号和密码"; return }
+        hxLoginBusy = true; hxLoginMsg = "正在登录慧新易校…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let s = try HuiXinAPI.login(username: u, password: hxPass)
+                _ = HuiXinStore.saveSession(s)
+                DispatchQueue.main.async {
+                    hxSession = s; hxUser = s.username; hxPass = ""; hxLoginBusy = false; hxLoginMsg = ""
+                    loadAreas()
+                }
+            } catch {
+                DispatchQueue.main.async { hxLoginBusy = false; hxLoginMsg = "登录失败：\(error.localizedDescription)" }
+            }
+        }
+    }
+
     private func loadAreas() {
         loading = true; message = "正在读取校区…"
         DormPowerAPI.shared.fetchAreas { result in
             loading = false
-            switch result { case .success(let list): areas = list; message = ""; case .failure(let e): message = "读取校区失败：\(e.localizedDescription)" }
+            switch result {
+            case .success(let list): areas = list; message = ""
+            case .failure(let e): handlePowerError(e, "读取校区失败")
+            }
         }
+    }
+
+    private func handlePowerError(_ e: Error, _ prefix: String) {
+        if let hx = e as? HxException, hx.sessionExpired {
+            HuiXinStore.clearSession(); hxSession = nil; hxLoginMsg = "登录已失效，请重新登录"
+        } else { message = "\(prefix)：\(e.localizedDescription)" }
     }
     private func loadBuildings(_ area: String) {
         loading = true
         DormPowerAPI.shared.fetchBuildings(area: area) { result in
             loading = false
-            switch result { case .success(let list): buildings = list; case .failure(let e): message = "读取楼栋失败：\(e.localizedDescription)" }
+            switch result { case .success(let list): buildings = list; case .failure(let e): handlePowerError(e, "读取楼栋失败") }
         }
     }
     private func loadUnits(_ area: String, _ build: String) {
@@ -200,12 +250,16 @@ struct DormPowerView: View {
         loading = true
         DormPowerAPI.shared.fetchRooms(area: area, build: build, unit: unit) { result in
             loading = false
-            switch result { case .success(let list): rooms = list; case .failure(let e): message = "读取房间失败：\(e.localizedDescription)" }
+            switch result { case .success(let list): rooms = list; case .failure(let e): handlePowerError(e, "读取房间失败") }
         }
     }
     private func chooseRoom(_ room: DormRoomNode) {
-        roomName = room.name; roomVerify = room.id; reading = nil; rebind = false
-        DormPowerStoreIOS.save(roomName: room.name, roomVerify: room.id)
+        guard let s = HuiXinStore.loadSession() else { return }
+        let hxRoom = HxRoom(feeitemid: "221", campusId: areaId, campusName: areaName,
+                            buildingId: buildId, buildingName: buildName,
+                            roomId: room.id, roomName: room.name, pricePerKwh: 0.55, sno: s.sno)
+        roomName = room.name; roomVerify = dormEncodeRoom(hxRoom); reading = nil; rebind = false
+        DormPowerStoreIOS.save(roomName: room.name, roomVerify: roomVerify)
         refresh()
     }
     private func refresh() {
@@ -215,7 +269,7 @@ struct DormPowerView: View {
             loading = false
             switch result {
             case .success(let r): reading = r; DormPowerStoreIOS.record(r); message = ""
-            case .failure(let e): message = "查询失败：\(e.localizedDescription)"
+            case .failure(let e): handlePowerError(e, "查询失败")
             }
         }
     }

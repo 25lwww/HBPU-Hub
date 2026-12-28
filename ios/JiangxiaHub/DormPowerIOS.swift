@@ -19,108 +19,92 @@ enum DormPowerError: Error {
 
 final class DormPowerAPI {
     static let shared = DormPowerAPI()
-    private let gateway = "https://cloudpaygateway.17wanxiao.com/paygateway/smallpaygateway/trade"
-    private let school = "2515"
-    private let paypro = "807"
-    private let businesstype = "2"
-    private let ua = "Mozilla/5.0 (Linux; Android 12; 24031PN0DC Build/V417IR; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.5481.154 Safari/537.36 Wanxiao/5.8.9 Wmxy/5.8.27"
 
-    private func post(_ method: String, biz: [String: Any], completion: @escaping (Result<[String: Any], Error>) -> Void) {
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.dateFormat = "yy-MM-dd HH:mm:ss"
-        let payload: [String: Any] = [
-            "method": method,
-            "bizcontent": (try? JSONSerialization.data(withJSONObject: biz)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}",
-            "timestamp": df.string(from: Date()),
-            "sourceId": 2
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
-            completion(.failure(DormPowerError.message("请求构造失败"))); return
-        }
-        var request = URLRequest(url: URL(string: gateway)!)
-        request.httpMethod = "POST"
-        request.httpBody = data
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("https://cloudpaygateway.17wanxiao.com", forHTTPHeaderField: "Origin")
-        request.setValue("https://cloudpaygateway.17wanxiao.com/pay/index.html", forHTTPHeaderField: "Referer")
-        request.setValue(ua, forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: request) { body, _, error in
-            if let error = error {
-                DispatchQueue.main.async { completion(.failure(error)) }; return
-            }
-            guard let body = body,
-                  let raw = try? JSONSerialization.jsonObject(with: body),
-                  let top = raw as? [String: Any] else {
-                DispatchQueue.main.async { completion(.failure(DormPowerError.message("云缴费响应无法解析"))) }; return
-            }
-            let code = top["returncode"] as? String ?? ""
-            if code != "SUCCESS" {
-                let msg = top["returnmsg"] as? String ?? top["subMsg"] as? String ?? "云缴费请求失败"
-                DispatchQueue.main.async { completion(.failure(DormPowerError.message(msg))) }; return
-            }
-            DispatchQueue.main.async { completion(.success(top)) }
-        }.resume()
+    private func session() throws -> HxSession {
+        guard let s = HuiXinStore.loadSession() else { throw DormPowerError.message("请先登录慧新易校") }
+        return s
     }
 
-    private func nodes(_ top: [String: Any]) -> [DormRoomNode] {
-        let arr = top["businessData"] as? [[String: Any]] ?? []
-        return arr.compactMap { o in
-            guard let id = o["id"] as? String, let name = o["name"] as? String, !id.isEmpty, !name.isEmpty else { return nil }
-            return DormRoomNode(id: id, name: name)
-        }
-    }
-
-    private func roomBiz(_ optype: Int, area: String = "0", build: String = "0", unit: String = "0") -> [String: Any] {
-        ["schoolno": school, "optype": String(optype), "payproid": paypro,
-         "areaid": area, "buildid": build, "unitid": unit, "levelid": unit, "businesstype": businesstype, "idserial": ""]
+    private func nodes(_ options: [HxOption]) -> [DormRoomNode] {
+        options.map { DormRoomNode(id: $0.value, name: $0.name) }
     }
 
     func fetchAreas(completion: @escaping (Result<[DormRoomNode], Error>) -> Void) {
-        post("samllProgramGetRoom", biz: roomBiz(1)) { [weak self] result in
-            switch result {
-            case .failure(let e): completion(.failure(e))
-            case .success(let top): completion(.success(self?.nodes(top) ?? []))
-            }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let res = try HuiXinAPI.select(self.session(), level: 0)
+                _ = HuiXinStore.saveSession(res.session)
+                DispatchQueue.main.async { completion(.success(self.nodes(res.options))) }
+            } catch { DispatchQueue.main.async { completion(.failure(error)) } }
         }
     }
+
     func fetchBuildings(area: String, completion: @escaping (Result<[DormRoomNode], Error>) -> Void) {
-        post("samllProgramGetRoom", biz: roomBiz(2, area: area)) { [weak self] result in
-            switch result { case .failure(let e): completion(.failure(e)); case .success(let top): completion(.success(self?.nodes(top) ?? [])) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let res = try HuiXinAPI.select(self.session(), level: 1, campus: area)
+                _ = HuiXinStore.saveSession(res.session)
+                DispatchQueue.main.async { completion(.success(self.nodes(res.options))) }
+            } catch { DispatchQueue.main.async { completion(.failure(error)) } }
         }
     }
+
+    /// 慧新易校只有 校区 → 楼栋 → 房间 三级，保留旧签名兼容调用方。
     func fetchUnits(area: String, build: String, completion: @escaping (Result<[DormRoomNode], Error>) -> Void) {
-        post("samllProgramGetRoom", biz: roomBiz(3, area: area, build: build)) { [weak self] result in
-            switch result { case .failure(let e): completion(.failure(e)); case .success(let top): completion(.success(self?.nodes(top) ?? [])) }
-        }
+        completion(.success([]))
     }
+
     func fetchRooms(area: String, build: String, unit: String, completion: @escaping (Result<[DormRoomNode], Error>) -> Void) {
-        post("samllProgramGetRoom", biz: roomBiz(4, area: area, build: build, unit: unit)) { [weak self] result in
-            switch result { case .failure(let e): completion(.failure(e)); case .success(let top): completion(.success(self?.nodes(top) ?? [])) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let res = try HuiXinAPI.select(self.session(), level: 2, campus: area, building: build)
+                _ = HuiXinStore.saveSession(res.session)
+                DispatchQueue.main.async { completion(.success(self.nodes(res.options))) }
+            } catch { DispatchQueue.main.async { completion(.failure(error)) } }
         }
     }
 
     func fetchReading(roomName: String, roomVerify: String, completion: @escaping (Result<DormReading, Error>) -> Void) {
-        let biz: [String: Any] = ["payproid": paypro, "schoolcode": school, "roomverify": roomVerify, "businesstype": businesstype]
-        post("samllProgramGetRoomState", biz: biz) { result in
-            switch result {
-            case .failure(let e): completion(.failure(e))
-            case .success(let top):
-                guard let data = top["businessData"] as? [String: Any] else {
-                    completion(.failure(DormPowerError.message("云缴费未返回电量数据"))); return
-                }
-                let qty: Double? = {
-                    if let n = data["quantity"] as? NSNumber { return n.doubleValue }
-                    if let s = data["quantity"] as? String { return Double(s) }
-                    return nil
-                }()
-                guard let odd = qty else {
-                    completion(.failure(DormPowerError.message("云缴费未返回剩余电量"))); return
-                }
-                completion(.success(DormReading(roomName: roomName, roomVerify: roomVerify, odd: odd, at: Date().timeIntervalSince1970)))
-            }
+        guard let room = dormDecodeRoom(roomVerify) else {
+            completion(.failure(DormPowerError.message("宿舍房间信息已失效，请重新选择"))); return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let q = try HuiXinAPI.query(self.session(), room)
+                _ = HuiXinStore.saveSession(q.session)
+                let reading = DormReading(roomName: roomName.isEmpty ? q.reading.roomLabel : roomName,
+                                          roomVerify: roomVerify, odd: q.reading.surplusKwh,
+                                          at: Double(q.reading.timestamp) / 1000.0)
+                DispatchQueue.main.async { completion(.success(reading)) }
+            } catch { DispatchQueue.main.async { completion(.failure(error)) } }
         }
     }
+}
+
+private func dormEncodeRoom(_ room: HxRoom) -> String {
+    let obj: [String: Any] = [
+        "feeitemid": room.feeitemid, "campusId": room.campusId, "campusName": room.campusName,
+        "buildingId": room.buildingId, "buildingName": room.buildingName,
+        "roomId": room.roomId, "roomName": room.roomName,
+        "pricePerKwh": room.pricePerKwh, "sno": room.sno
+    ]
+    return (try? JSONSerialization.data(withJSONObject: obj))
+        .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+}
+
+private func dormDecodeRoom(_ raw: String) -> HxRoom? {
+    guard let data = raw.data(using: .utf8),
+          let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+    let campusId = o["campusId"] as? String ?? ""
+    let buildingId = o["buildingId"] as? String ?? ""
+    let roomId = o["roomId"] as? String ?? ""
+    guard !campusId.isEmpty, !buildingId.isEmpty, !roomId.isEmpty else { return nil }
+    return HxRoom(feeitemid: o["feeitemid"] as? String ?? "221",
+                  campusId: campusId, campusName: o["campusName"] as? String ?? "",
+                  buildingId: buildingId, buildingName: o["buildingName"] as? String ?? "",
+                  roomId: roomId, roomName: o["roomName"] as? String ?? "",
+                  pricePerKwh: o["pricePerKwh"] as? Double ?? 0.55,
+                  sno: o["sno"] as? String ?? "")
 }
 
 enum DormPowerStoreIOS {

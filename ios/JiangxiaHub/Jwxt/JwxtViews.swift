@@ -588,7 +588,7 @@ struct JwxtToolView: View {
                 return title
             }
             holder.onFinished = { toolFinished() }
-            if title == "教务系统" { autoArmed = JwxtStore.loadCredentials() != nil }
+            if title == "教务系统" || title == "网上办事大厅" { autoArmed = JwxtStore.loadCredentials() != nil }
         }
         .sheet(isPresented: $showCreds) {
             JwxtCredentialSheet { acc, pwd in
@@ -600,8 +600,31 @@ struct JwxtToolView: View {
     }
 
     private func toolFinished() {
-        guard title == "教务系统", let wv = holder.webView else { return }
+        guard let wv = holder.webView else { return }
         let url = wv.url?.absoluteString ?? ""
+        if title == "网上办事大厅" {
+            if url.contains("cas.hbpu.edu.cn") {
+                if JwxtStore.loadCredentials() == nil {
+                    message = "请完成统一认证登录（登录后会自动返回办事大厅）"
+                } else if autoTried {
+                    autoArmed = false
+                    message = "自动登录未成功（可能需要验证码），请手动登录"
+                } else {
+                    autoArmed = true
+                    autoTried = true
+                    message = "正在自动登录…"
+                    if let saved = JwxtStore.loadCredentials() {
+                        autoFillTool(saved.account, saved.password)
+                    }
+                }
+            } else if url.contains("ehall.hbpu.edu.cn") {
+                autoArmed = false
+                autoTried = false
+                message = "网上办事大厅已打开"
+            }
+            return
+        }
+        guard title == "教务系统" else { return }
         if url.contains("login_slogin.html") {
             autoArmed = true
             autoTried = false

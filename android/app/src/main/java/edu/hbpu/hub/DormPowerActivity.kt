@@ -18,6 +18,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +32,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -77,11 +80,14 @@ class DormPowerActivity:HapticActivity(){
     val scope=rememberCoroutineScope()
     var areas by remember{mutableStateOf<List<WanxiaoPower.RoomNode>>(emptyList())}
     var buildings by remember{mutableStateOf<List<WanxiaoPower.RoomNode>>(emptyList())}
-    var units by remember{mutableStateOf<List<WanxiaoPower.RoomNode>>(emptyList())}
     var rooms by remember{mutableStateOf<List<WanxiaoPower.RoomNode>>(emptyList())}
     var areaId by remember{mutableStateOf("")};var areaName by remember{mutableStateOf("")}
     var buildId by remember{mutableStateOf("")};var buildName by remember{mutableStateOf("")}
-    var unitId by remember{mutableStateOf("")};var unitName by remember{mutableStateOf("")}
+    var hxSession by remember{mutableStateOf(HuiXinStore.loadSession(context))}
+    var hxUser by remember{mutableStateOf(hxSession?.username.orEmpty())}
+    var hxPass by remember{mutableStateOf("")}
+    var hxLoginBusy by remember{mutableStateOf(false)}
+    var hxLoginMsg by remember{mutableStateOf("")}
     var roomVerify by remember{mutableStateOf(DormPowerStore.roomVerify(context))}
     var roomName by remember{mutableStateOf(DormPowerStore.roomName(context))}
     var reading by remember{mutableStateOf(DormPowerStore.cachedReading(context))}
@@ -95,57 +101,76 @@ class DormPowerActivity:HapticActivity(){
     var thresholdText by remember{mutableStateOf(String.format(Locale.US,"%.1f",DormPowerStore.threshold(context)))}
     val permLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){}
 
+    fun hxNodes(opts:List<HxOption>)=opts.map{WanxiaoPower.RoomNode(it.value,it.name)}
+    fun saveHx(ns:HxSession){hxSession=ns;HuiXinStore.saveSession(context,ns)}
+    fun hxFail(t:Throwable,prefix:String){
+        if(t is HxException&&t.sessionExpired){HuiXinStore.clearSession(context);hxSession=null;hxLoginMsg="登录已失效，请重新登录"}
+        else message="$prefix：${t.message?:t.javaClass.simpleName}"
+    }
     fun loadAreas(){
+        val base=hxSession?:run{hxLoginMsg="请先登录慧新易校";return}
         loading=true;message="正在读取校区…"
         scope.launch{
             try{
-                areas=withContext(Dispatchers.IO){WanxiaoPower.fetchAreas()}
-                message=""
-            }catch(t:Throwable){message="读取校区失败：${t.message?:t.javaClass.simpleName}"}
+                val res=withContext(Dispatchers.IO){HuiXinApi.select(base,0)}
+                saveHx(res.session);areas=hxNodes(res.options);message=""
+            }catch(t:Throwable){hxFail(t,"读取校区失败")}
             loading=false
         }
     }
+    fun doLogin(){
+        val u=hxUser.trim();val p=hxPass
+        if(u.isEmpty()||p.isEmpty()){hxLoginMsg="请输入学号和密码";return}
+        hxLoginBusy=true;hxLoginMsg="正在登录慧新易校…"
+        scope.launch{
+            try{
+                val ns=withContext(Dispatchers.IO){HuiXinApi.login(u,p)}
+                saveHx(ns);hxPass="";hxLoginMsg="";loadAreas()
+            }catch(t:Throwable){hxFail(t,"登录失败")}
+            hxLoginBusy=false
+        }
+    }
     fun chooseArea(node:WanxiaoPower.RoomNode){
-        areaId=node.id;areaName=node.name;buildId="";buildName="";unitId="";unitName="";buildings=emptyList();units=emptyList();rooms=emptyList()
+        val base=hxSession?:return
+        areaId=node.id;areaName=node.name;buildId="";buildName="";buildings=emptyList();rooms=emptyList()
         loading=true;message="正在读取楼栋…"
         scope.launch{
-            try{buildings=withContext(Dispatchers.IO){WanxiaoPower.fetchBuildings(node.id)};message=""}
-            catch(t:Throwable){message="读取楼栋失败：${t.message}"}
+            try{
+                val res=withContext(Dispatchers.IO){HuiXinApi.select(base,1,campus=node.id)}
+                saveHx(res.session);buildings=hxNodes(res.options);message=""
+            }catch(t:Throwable){hxFail(t,"读取楼栋失败")}
             loading=false
         }
     }
     fun chooseBuilding(node:WanxiaoPower.RoomNode){
-        buildId=node.id;buildName=node.name;unitId="";unitName="";units=emptyList();rooms=emptyList()
-        loading=true;message="正在读取单元/楼层…"
-        scope.launch{
-            try{units=withContext(Dispatchers.IO){WanxiaoPower.fetchUnits(areaId,node.id)};message=""}
-            catch(t:Throwable){message="读取单元失败：${t.message}"}
-            loading=false
-        }
-    }
-    fun chooseUnit(node:WanxiaoPower.RoomNode){
-        unitId=node.id;unitName=node.name;rooms=emptyList()
+        val base=hxSession?:return
+        buildId=node.id;buildName=node.name;rooms=emptyList()
         loading=true;message="正在读取房间…"
         scope.launch{
-            try{rooms=withContext(Dispatchers.IO){WanxiaoPower.fetchRooms(areaId,buildId,node.id)};message=""}
-            catch(t:Throwable){message="读取房间失败：${t.message}"}
+            try{
+                val res=withContext(Dispatchers.IO){HuiXinApi.select(base,2,campus=areaId,building=node.id)}
+                saveHx(res.session);rooms=hxNodes(res.options);message=""
+            }catch(t:Throwable){hxFail(t,"读取房间失败")}
             loading=false
         }
     }
     fun chooseRoom(node:WanxiaoPower.RoomNode){
-        roomName=node.name;roomVerify=node.id;reading=null;rooms=emptyList();rebind=false
-        DormPowerStore.saveBinding(context,"",WanxiaoPower.DEFAULT_SCHOOL_CODE,node.name,node.id)
+        val base=hxSession?:return
+        val hxRoom=HxRoom("221",areaId,areaName,buildId,buildName,node.id,node.name,0.55,base.sno)
+        roomName=node.name;roomVerify=WanxiaoPower.encodeRoom(hxRoom);reading=null;rooms=emptyList();rebind=false
+        DormPowerStore.saveBinding(context,base.username,"慧新易校",node.name,roomVerify)
         DormPowerScheduler.schedule(context);DormPowerScheduler.runNow(context)
     }
     fun refresh(){
         if(loading)return
+        if(hxSession==null){message="请先登录慧新易校";return}
         if(roomVerify.isBlank()){message="请先选择宿舍房间";return}
         loading=true;message="正在查询电量…"
         scope.launch{
             try{
-                val r=withContext(Dispatchers.IO){WanxiaoPower.fetchReading(roomName,roomVerify)}
+                val r=withContext(Dispatchers.IO){WanxiaoPower.fetchReading(context,roomName,roomVerify)}
                 reading=r;DormPowerStore.record(context,r);message=""
-            }catch(t:Throwable){message="查询失败：${t.message?:t.javaClass.simpleName}"}
+            }catch(t:Throwable){hxFail(t,"查询失败")}
             loading=false
         }
     }
@@ -159,9 +184,9 @@ class DormPowerActivity:HapticActivity(){
         message=if(enabled)"已保存：每 $hours 小时自动查询" else "已关闭定时查询"
         return true
     }
-    LaunchedEffect(Unit){if(roomVerify.isBlank()||rebind)loadAreas()else if(reading==null)refresh()}
-    LaunchedEffect(rebind){if(rebind&&areas.isEmpty()&&!loading)loadAreas()}
-    LaunchedEffect(roomVerify,loading){if(roomVerify.isNotBlank()&&reading==null&&!loading)refresh()}
+    LaunchedEffect(Unit){if(hxSession!=null&&(roomVerify.isBlank()||rebind))loadAreas()else if(hxSession!=null&&reading==null)refresh()}
+    LaunchedEffect(rebind){if(rebind&&areas.isEmpty()&&!loading&&hxSession!=null)loadAreas()}
+    LaunchedEffect(roomVerify,loading){if(roomVerify.isNotBlank()&&reading==null&&!loading&&hxSession!=null)refresh()}
 
     val history=DormPowerStore.history(context).sortedBy{it.first}
     val avg=reading?.let{DormPowerMath.averageDailyUse(it,history)}
@@ -180,17 +205,27 @@ class DormPowerActivity:HapticActivity(){
             color=if(message.contains("失败"))colors.danger else colors.secondary)
         if(loading)LinearProgressIndicator(Modifier.fillMaxWidth(),color=colors.accent)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            if(roomVerify.isBlank()||rebind){
+            if(hxSession==null){
+                Surface(shape=RoundedCornerShape(16.dp),color=colors.surface,tonalElevation=1.dp,modifier=Modifier.fillMaxWidth()){
+                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text("慧新易校登录",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
+                        Text("宿舍电量查询已接入慧新易校。账号一般为学号，密码一般为身份证后六位；登录后按 校区 → 楼栋 → 房间 选择。",fontSize=11.sp,color=colors.secondary,lineHeight=16.sp)
+                        OutlinedTextField(hxUser,{hxUser=it},Modifier.fillMaxWidth(),label={Text("学号")},singleLine=true,enabled=!hxLoginBusy)
+                        OutlinedTextField(hxPass,{hxPass=it},Modifier.fillMaxWidth(),label={Text("密码")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),enabled=!hxLoginBusy)
+                        Button(onClick={doLogin()},enabled=!hxLoginBusy,modifier=Modifier.fillMaxWidth()){Text(if(hxLoginBusy)"登录中…" else "登录慧新易校")}
+                        if(hxLoginMsg.isNotBlank())Text(hxLoginMsg,fontSize=12.sp,color=if(hxLoginMsg.contains("失败")||hxLoginMsg.contains("失效"))colors.danger else colors.secondary)
+                    }
+                }
+            }else if(roomVerify.isBlank()||rebind){
                 Surface(shape=RoundedCornerShape(16.dp),color=colors.surface,tonalElevation=1.dp,modifier=Modifier.fillMaxWidth()){
                     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                        Text("选择缴费房间",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
-                        Text("缴费单位：福建江夏学院 · 项目：电费支出（云缴费）",fontSize=12.sp,color=colors.secondary)
-                        Text("按 主校区 → 楼栋 → 单元/楼层 → 房间 选择；无需登录账号。",fontSize=11.sp,color=colors.secondary)
-                        if(areaId.isNotBlank())Text("当前：$areaName${if(buildName.isNotBlank())" · $buildName" else ""}${if(unitName.isNotBlank())" · $unitName" else ""}",fontSize=12.sp,color=colors.accent)
+                        Text("选择宿舍房间",fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
+                        Text("慧新易校 · 电费查询",fontSize=12.sp,color=colors.secondary)
+                        Text("按 校区 → 楼栋 → 房间 选择；切换房间后会自动重新查询。",fontSize=11.sp,color=colors.secondary)
+                        if(areaId.isNotBlank())Text("当前：$areaName${if(buildName.isNotBlank())" · $buildName" else ""}",fontSize=12.sp,color=colors.accent)
                         TreeStep("校区",areas,areaId,colors,::chooseArea)
                         if(areaId.isNotBlank())TreeStep("楼栋",buildings,buildId,colors,::chooseBuilding)
-                        if(buildId.isNotBlank())TreeStep("单元/楼层",units,unitId,colors,::chooseUnit)
-                        if(unitId.isNotBlank())TreeStep("房间",rooms,"",colors,::chooseRoom)
+                        if(buildId.isNotBlank())TreeStep("房间",rooms,"",colors,::chooseRoom)
                         if(roomVerify.isNotBlank())TextButton(onClick={rebind=false}){Text("取消更换",color=colors.accent)}
                     }
                 }
@@ -199,9 +234,9 @@ class DormPowerActivity:HapticActivity(){
                     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(roomName.ifBlank{"已绑定房间"},Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
-                            TextButton(onClick={rebind=true;areas=emptyList();buildings=emptyList();units=emptyList();rooms=emptyList();message=""}){Text("更换房间",color=colors.accent)}
+                            TextButton(onClick={rebind=true;areas=emptyList();buildings=emptyList();rooms=emptyList();message=""}){Text("更换房间",color=colors.accent)}
                         }
-                        Text("缴费单位：福建江夏学院 · 项目：电费支出（云缴费）",fontSize=11.sp,color=colors.secondary)
+                        Text("慧新易校 · 宿舍电费",fontSize=11.sp,color=colors.secondary)
                     }
                 }
                 Surface(shape=RoundedCornerShape(16.dp),color=colors.surface,tonalElevation=1.dp,modifier=Modifier.fillMaxWidth()){

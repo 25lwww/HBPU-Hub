@@ -106,16 +106,31 @@ object WanxiaoPower {
         roomNodes(gateway("samllProgramGetRoom",roomBiz(4,areaId=areaId,buildId=buildId,levelId=unitId)))
     }
 
-    suspend fun fetchReading(roomName:String,roomVerify:String):Reading=withContext(Dispatchers.IO){
-        if(roomVerify.isBlank())throw PowerException("请选择宿舍房间")
-        val biz=JSONObject().put("payproid",PAYPRO_ID).put("schoolcode",DEFAULT_SCHOOL_CODE)
-            .put("roomverify",roomVerify).put("businesstype",BUSINESSTYPE)
-        val top=gateway("samllProgramGetRoomState",biz)
-        val data=top.optJSONObject("businessData")?:throw PowerException("云缴费未返回电量数据")
-        val qty=num(data,"quantity")?:throw PowerException("云缴费未返回剩余电量")
-        val unit=data.optString("quantityunit","度")
-        if(unit.isNotBlank()&&unit!="度"){ /* 仍按接口值展示，避免误当电量 */ }
-        Reading(roomName.ifBlank{"当前房间"},roomVerify,qty,null,emptyList(),System.currentTimeMillis())
+    /** 慧新易校房间编码：完整保存校区/楼栋/房间，供定时任务无界面查询。 */
+    fun encodeRoom(room:HxRoom):String=JSONObject().put("feeitemid",room.feeitemid)
+        .put("campusId",room.campusId).put("campusName",room.campusName)
+        .put("buildingId",room.buildingId).put("buildingName",room.buildingName)
+        .put("roomId",room.roomId).put("roomName",room.roomName)
+        .put("pricePerKwh",room.pricePerKwh).put("sno",room.sno).toString()
+
+    fun decodeRoom(raw:String):HxRoom?=runCatching{
+        val o=JSONObject(raw)
+        val campusId=o.optString("campusId");val buildingId=o.optString("buildingId");val roomId=o.optString("roomId")
+        if(campusId.isBlank()||buildingId.isBlank()||roomId.isBlank())return null
+        HxRoom(o.optString("feeitemid","221"),campusId,o.optString("campusName"),
+            buildingId,o.optString("buildingName"),roomId,o.optString("roomName"),
+            o.optDouble("pricePerKwh",0.55),o.optString("sno"))
+    }.getOrNull()
+
+    /** 宿舍电量查询统一走慧新易校：读取会话、查电费，并回写可能刷新过的令牌。 */
+    suspend fun fetchReading(c:Context, roomName:String, roomVerify:String):Reading=withContext(Dispatchers.IO){
+        if(roomVerify.isBlank())throw PowerException("请先登录慧新易校并选择宿舍房间")
+        val room=decodeRoom(roomVerify)?:throw PowerException("宿舍房间信息已失效，请重新选择")
+        val session=HuiXinStore.loadSession(c)?:throw PowerException("请先登录慧新易校")
+        val q=HuiXinApi.query(session,room)
+        HuiXinStore.saveSession(c,q.session)
+        val r=q.reading
+        Reading(roomName.ifBlank{r.roomLabel},roomVerify,r.surplusKwh,null,emptyList(),r.timestamp)
     }
 }
 
@@ -274,7 +289,7 @@ class DormPowerWorker(ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,p
         val verify=DormPowerStore.roomVerify(c)
         if(verify.isBlank())return Result.success()
         return try{
-            val reading=WanxiaoPower.fetchReading(DormPowerStore.roomName(c),verify)
+            val reading=WanxiaoPower.fetchReading(c,DormPowerStore.roomName(c),verify)
             DormPowerStore.record(c,reading)
             val avg=DormPowerMath.averageDailyUse(reading,DormPowerStore.history(c))
             val now=System.currentTimeMillis()

@@ -27,7 +27,7 @@ object QizhiBleController {
     }
     private val active=java.util.concurrent.ConcurrentHashMap<String,BleController>()
 
-    suspend fun open(context:Context,account:QizhiClient.Session,device:QizhiClient.FullDevice,radioMac:String):OpenResult{
+    suspend fun open(context:Context,baseSession:QizhiClient.Session,account:QizhiClient.Session,device:QizhiClient.FullDevice,radioMac:String,scope:String):OpenResult{
         val ledgerMac=device.mac
         val connectMac=MacFormat.connectAddressFor(ledgerMac)
         val ble=BleController(context.applicationContext)
@@ -60,7 +60,7 @@ object QizhiBleController {
         val opened=ble.writeRate(bytes)
         if(!opened){ble.disconnect();return OpenResult.Unconfirmed("费率命令已发送但设备未确认，结果未知；请检查设备，勿重复操作")}
         val session=BleSession(connectMac,ledgerMac,device.id,device.sn,device.projectId,account.accountId,state.protocolType,state.randomNumber,rate.consumeDate,rate.orderNo)
-        runCatching{QizhiStore.saveBleSession(context,account,session.toJson(),System.currentTimeMillis())}
+        runCatching{QizhiStore.saveBleSession(context,baseSession,scope,session.toJson(),System.currentTimeMillis())}
         active[session.sn]=ble
         return OpenResult.Opened(session)
     }
@@ -72,7 +72,7 @@ object QizhiBleController {
     }
 
     /** 关阀并结算（对齐 LinYu closeAndSettle）。返回后调用方需按类型决定是否退出使用页。 */
-    suspend fun close(context:Context,account:QizhiClient.Session,session:BleSession):CloseResult{
+    suspend fun close(context:Context,baseSession:QizhiClient.Session,account:QizhiClient.Session,session:BleSession,scope:String):CloseResult{
         val ble=active[session.sn]?:BleController(context.applicationContext).also{active[session.sn]=it}
         if(!ble.isReady){
             when(val c=ble.connect(session.mac)){
@@ -105,7 +105,7 @@ object QizhiBleController {
         }
         if(st==null)return CloseResult.SettledPending("已关闭，结算待完成；再次连接后重试")
         if(st.state==0){
-            ble.disconnect();active.remove(session.sn);QizhiStore.clearBleSession(context,account)
+            ble.disconnect();active.remove(session.sn);QizhiStore.clearBleSession(context,baseSession,scope)
             return CloseResult.Closed(null)
         }
         // ④ 采集 → 上传 → 写回
@@ -142,7 +142,7 @@ object QizhiBleController {
             if(ble.query(4000L)?.state==0){cleared=true;break}
             if(attempt==0)delay(400)
         }
-        ble.disconnect();active.remove(session.sn);QizhiStore.clearBleSession(context,account)
+        ble.disconnect();active.remove(session.sn);QizhiStore.clearBleSession(context,baseSession,scope)
         if(!cleared)return CloseResult.SettledPending("账单已结清，但设备清理未确认，请靠近设备再点一次")
         return CloseResult.Closed(result)
     }
