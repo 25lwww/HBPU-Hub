@@ -246,9 +246,9 @@ struct DormPowerView: View {
             switch result { case .success(let list): units = list; case .failure(let e): message = "读取单元失败：\(e.localizedDescription)" }
         }
     }
-    private func loadRooms(_ area: String, _ build: String, _ unit: String) {
+    private func loadRooms(_ area: String, _ build: String) {
         loading = true
-        DormPowerAPI.shared.fetchRooms(area: area, build: build, unit: unit) { result in
+        DormPowerAPI.shared.fetchRooms(area: area, build: build, unit: "") { result in
             loading = false
             switch result { case .success(let list): rooms = list; case .failure(let e): handlePowerError(e, "读取房间失败") }
         }

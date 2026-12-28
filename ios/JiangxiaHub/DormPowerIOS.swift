@@ -70,7 +70,7 @@ final class DormPowerAPI {
         }
         DispatchQueue.global(qos: .userInitiated).async {
             do {
-                let q = try HuiXinAPI.query(self.session(), room)
+                let q = try HuiXinAPI.query(self.session(), room: room)
                 _ = HuiXinStore.saveSession(q.session)
                 let reading = DormReading(roomName: roomName.isEmpty ? q.reading.roomLabel : roomName,
                                           roomVerify: roomVerify, odd: q.reading.surplusKwh,
@@ -81,7 +81,7 @@ final class DormPowerAPI {
     }
 }
 
-private func dormEncodeRoom(_ room: HxRoom) -> String {
+func dormEncodeRoom(_ room: HxRoom) -> String {
     let obj: [String: Any] = [
         "feeitemid": room.feeitemid, "campusId": room.campusId, "campusName": room.campusName,
         "buildingId": room.buildingId, "buildingName": room.buildingName,
