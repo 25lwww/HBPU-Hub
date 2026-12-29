@@ -42,8 +42,8 @@ enum ReminderPlanner {
                     if plan.enabled && plan.start {
                         let lead = max(0, plan.minutes)
                         let title = lead > 0
-                            ? "上课提醒：距离第\(reminderCnNum(l.first))节上课还有\(lead)分钟"
-                            : "上课提醒：第\(reminderCnNum(l.first))节开始上课"
+                            ? "距离第\(reminderCnNum(l.first))节上课还有\(lead)分钟"
+                            : "第\(reminderCnNum(l.first))节开始上课"
                         items.append(ReminderItem(
                             id: "\(l.id)|\(ds)|start",
                             fire: HubDate.at(d, minutes: sMin - lead),
@@ -55,8 +55,8 @@ enum ReminderPlanner {
                     if plan.enabled && plan.end {
                         let lead = max(0, plan.endMinutes)
                         let title = lead > 0
-                            ? "下课提醒：距离第\(reminderCnNum(l.last))节下课还有\(lead)分钟"
-                            : "下课提醒：第\(reminderCnNum(l.last))节已下课，放松下眼睛吧"
+                            ? "距离第\(reminderCnNum(l.last))节下课还有\(lead)分钟"
+                            : "第\(reminderCnNum(l.last))节已下课，放松下眼睛吧"
                         items.append(ReminderItem(
                             id: "\(l.id)|\(ds)|end",
                             fire: HubDate.at(d, minutes: eMin - lead),

@@ -62,6 +62,19 @@ private func unpublishedCourses(_ grades: [JwxtApiIOS.Grade], _ selected: [JwxtA
     }
 }
 
+private struct JwxtExamRow: Identifiable {
+    let id = UUID()
+    let exam: JwxtApiIOS.Exam
+    let manual: Bool
+    let index: Int
+}
+private struct JwxtExamEditTarget: Identifiable {
+    let id = UUID()
+    let exam: JwxtApiIOS.Exam
+    let manual: Bool
+    let index: Int
+}
+
 struct JwxtDataView: View {
     @EnvironmentObject var store: PlanStore
     @Environment(\.colorScheme) private var scheme
@@ -83,6 +96,7 @@ struct JwxtDataView: View {
     @State private var manualTime = ""
     @State private var manualLocation = ""
     @State private var manualNote = ""
+    @State private var editTarget: JwxtExamEditTarget?
 
     private var termList: [String] {
         let terms = store.plan.terms.map { $0.title }
@@ -117,16 +131,22 @@ struct JwxtDataView: View {
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
                         .background(palette.accent).foregroundColor(.white).cornerRadius(12).disabled(loading)
                     HStack { Spacer(); Button("手动添加考试") { showManual = true }.font(.system(size: 13)).foregroundColor(palette.accent) }
-                    let all = (autoExams + manualExams).sorted { (cache.examDate($0.time) ?? .distantFuture) < (cache.examDate($1.time) ?? .distantFuture) }
-                    let upcoming = all.filter { !cache.isEnded($0.time) }
-                    let ended = all.filter { cache.isEnded($0.time) }
+                    let autoRows = autoExams.enumerated().map { JwxtExamRow(exam: $1, manual: false, index: $0) }
+                    let manualRows = manualExams.enumerated().map { JwxtExamRow(exam: $1, manual: true, index: $0) }
+                    let all = (autoRows + manualRows).sorted { (cache.examDate($0.exam.time) ?? .distantFuture) < (cache.examDate($1.exam.time) ?? .distantFuture) }
+                    let upcoming = all.filter { !cache.isEnded($0.exam.time) }
+                    let ended = all.filter { cache.isEnded($0.exam.time) }
                     if !upcoming.isEmpty {
                         Text("待考").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.fg)
-                        ForEach(upcoming) { e in examCard(e, palette: palette, ended: false) }
+                        ForEach(upcoming) { row in
+                            Button { beginEdit(row) } label: { examCard(row.exam, palette: palette, ended: false) }.buttonStyle(PlainButtonStyle())
+                        }
                     }
                     if !ended.isEmpty {
                         Text("已结束").font(.system(size: 14, weight: .semibold)).foregroundColor(palette.secondary)
-                        ForEach(ended) { e in examCard(e, palette: palette, ended: true) }
+                        ForEach(ended) { row in
+                            Button { beginEdit(row) } label: { examCard(row.exam, palette: palette, ended: true) }.buttonStyle(PlainButtonStyle())
+                        }
                     }
                     if all.isEmpty && !loading {
                         Text("暂无考试安排").font(.system(size: 13)).foregroundColor(palette.secondary).padding(.vertical, 18)
@@ -203,6 +223,37 @@ struct JwxtDataView: View {
                 .navigationBarItems(leading: Button("取消") { showManual = false })
             }
         }
+        .sheet(item: $editTarget) { target in
+            NavigationView {
+                Form {
+                    Section(header: Text(target.manual ? "编辑手动考试" : "编辑自动识别考试（保存后转为手动）")) {
+                        TextField("科目名称", text: $manualTitle)
+                        TextField("日期时间", text: $manualTime)
+                        TextField("考试地点", text: $manualLocation)
+                        TextField("其他说明", text: $manualNote)
+                    }
+                    Button("保存") {
+                        if !manualTitle.trimmingCharacters(in: .whitespaces).isEmpty && !manualTime.trimmingCharacters(in: .whitespaces).isEmpty {
+                            let e = JwxtApiIOS.Exam(title: manualTitle.trimmingCharacters(in: .whitespaces), time: manualTime.trimmingCharacters(in: .whitespaces), location: manualLocation, seat: "", examName: "", teacher: "", note: manualNote)
+                            if target.manual { cache.updateManualExam(termTitle, index: target.index, exam: e) }
+                            else { cache.replaceAutoWithManual(termTitle, index: target.index, exam: e) }
+                            editTarget = nil; loadCache(); message = "已保存考试修改"
+                        }
+                    }
+                    Button("删除") {
+                        if target.manual { cache.removeManualExam(termTitle, index: target.index) }
+                        else { cache.removeAutoExam(termTitle, index: target.index) }
+                        editTarget = nil; loadCache(); message = "已删除考试"
+                    }.foregroundColor(.red)
+                }.navigationTitle("编辑考试").navigationBarTitleDisplayMode(.inline)
+                .navigationBarItems(leading: Button("取消") { editTarget = nil })
+            }
+        }
+    }
+
+    private func beginEdit(_ row: JwxtExamRow) {
+        manualTitle = row.exam.title; manualTime = row.exam.time; manualLocation = row.exam.location; manualNote = row.exam.note
+        editTarget = JwxtExamEditTarget(exam: row.exam, manual: row.manual, index: row.index)
     }
 
     private func loadCache() {

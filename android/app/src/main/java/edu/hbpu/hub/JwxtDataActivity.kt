@@ -86,6 +86,9 @@ class JwxtDataActivity:HapticActivity(){
     var manualTime by remember{mutableStateOf("")}
     var manualLocation by remember{mutableStateOf("")}
     var manualNote by remember{mutableStateOf("")}
+    var showEdit by remember{mutableStateOf(false)}
+    var editManual by remember{mutableStateOf(false)}
+    var editIndex by remember{mutableIntStateOf(-1)}
     val title=if(mode=="exams")"考试安排" else "成绩查询"
     val termList=if(mode=="grades")plan.terms.map{it.title}+JwxtCache.ALL_TERMS else plan.terms.map{it.title}
     val cacheVersion=JwxtCache.version.value
@@ -159,16 +162,20 @@ class JwxtDataActivity:HapticActivity(){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
                     TextButton(onClick={showManual=true}){Text("手动添加考试",color=colors.accent)}
                 }
-                val all=(autoExams+manualExams).sortedBy{JwxtCache.examDay(it.time)?:Long.MAX_VALUE}
-                val upcoming=all.filterNot{JwxtCache.isExamEnded(it.time)}
-                val ended=all.filter{JwxtCache.isExamEnded(it.time)}
+                val all=(autoExams.mapIndexed{i,e->ExamItem(e,false,i)}+manualExams.mapIndexed{i,e->ExamItem(e,true,i)}).sortedBy{JwxtCache.examDay(it.exam.time)?:Long.MAX_VALUE}
+                val upcoming=all.filterNot{JwxtCache.isExamEnded(it.exam.time)}
+                val ended=all.filter{JwxtCache.isExamEnded(it.exam.time)}
+                fun openEdit(item:ExamItem){
+                    manualTitle=item.exam.title;manualTime=item.exam.time;manualLocation=item.exam.location;manualNote=item.exam.note
+                    editManual=item.manual;editIndex=item.index;showEdit=true
+                }
                 if(upcoming.isNotEmpty()){
                     Text("待考",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.fg)
-                    upcoming.forEach{ExamCard(it,colors,ended=false)}
+                    upcoming.forEach{ExamCard(it.exam,colors,ended=false,onClick={openEdit(it)})}
                 }
                 if(ended.isNotEmpty()){
                     Text("已结束",fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=colors.secondary)
-                    ended.forEach{ExamCard(it,colors,ended=true)}
+                    ended.forEach{ExamCard(it.exam,colors,ended=true,onClick={openEdit(it)})}
                 }
                 if(all.isEmpty()&&!loading)Text("暂无考试安排",fontSize=13.sp,color=colors.secondary,modifier=Modifier.padding(vertical=20.dp))
             }else{
@@ -203,6 +210,29 @@ class JwxtDataActivity:HapticActivity(){
                 }
             }){Text("保存")}},
             dismissButton={TextButton(onClick={showManual=false}){Text("取消")}})
+    }
+    if(showEdit){
+        AlertDialog(onDismissRequest={showEdit=false},title={Text("编辑考试")},
+            text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                OutlinedTextField(manualTitle,{manualTitle=it},Modifier.fillMaxWidth(),label={Text("科目名称")},singleLine=true)
+                OutlinedTextField(manualTime,{manualTime=it},Modifier.fillMaxWidth(),label={Text("日期时间")},singleLine=true)
+                OutlinedTextField(manualLocation,{manualLocation=it},Modifier.fillMaxWidth(),label={Text("考试地点")},singleLine=true)
+                OutlinedTextField(manualNote,{manualNote=it},Modifier.fillMaxWidth(),label={Text("其他说明")},singleLine=true)
+                if(editManual)TextButton(onClick={
+                    JwxtCache.removeManualExam(context,termTitle,editIndex);showEdit=false;loadCache();message="已删除考试"
+                }){Text("删除",color=colors.danger)}
+                else TextButton(onClick={
+                    JwxtCache.removeAutoExam(context,termTitle,editIndex);showEdit=false;loadCache();message="已删除自动识别的考试"
+                }){Text("删除",color=colors.danger)}
+            }},
+            confirmButton={TextButton(onClick={
+                if(manualTitle.isNotBlank()&&manualTime.isNotBlank()){
+                    val e=JwxtApi.Exam(manualTitle.trim(),manualTime.trim(),manualLocation.trim(),"","","",manualNote.trim())
+                    if(editManual)JwxtCache.updateManualExam(context,termTitle,editIndex,e) else JwxtCache.replaceAutoWithManual(context,termTitle,editIndex,e)
+                    showEdit=false;loadCache();message="已保存考试修改"
+                }
+            }){Text("保存")}},
+            dismissButton={TextButton(onClick={showEdit=false}){Text("取消")}})
     }
 }
 
@@ -281,13 +311,15 @@ private fun calculateGpa(grades:List<JwxtApi.Grade>):GpaStats{
     }
 }
 
-@Composable private fun ExamCard(e:JwxtApi.Exam,colors:JwxtDataColors,ended:Boolean){
+private data class ExamItem(val exam:JwxtApi.Exam,val manual:Boolean,val index:Int)
+
+@Composable private fun ExamCard(e:JwxtApi.Exam,colors:JwxtDataColors,ended:Boolean,onClick:()->Unit){
     val fg=if(ended)colors.secondary else colors.fg
     val accent=if(ended)colors.secondary else colors.accent
     val bg=if(ended)colors.surface.copy(alpha=.55f) else colors.surface
     val days=JwxtCache.daysUntilExam(e.time)
     val badge=if(ended)"已结束" else if(days==null)"" else if(days==0)"今天" else "${days}天后"
-    Surface(shape=RoundedCornerShape(16.dp),color=bg,tonalElevation=if(ended)0.dp else 1.dp,modifier=Modifier.fillMaxWidth()){
+    Surface(shape=RoundedCornerShape(16.dp),color=bg,tonalElevation=if(ended)0.dp else 1.dp,modifier=Modifier.fillMaxWidth().clickable(onClick=onClick)){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.Top){
                 Text(e.title,Modifier.weight(1f),fontSize=15.sp,fontWeight=FontWeight.SemiBold,color=fg,maxLines=2,overflow=TextOverflow.Ellipsis)

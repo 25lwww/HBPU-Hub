@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
+private const val PICKUP_VERIFY_UA="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+
 /** Deep-link entries adapted from QuickJump (https://github.com/chuhe0719/QuickJump, MIT). */
 data class ExpressChain(val pkg:String,val uris:List<String>)
 data class ExpressEntry(val title:String,val app:String,val chains:List<ExpressChain>,val openAppPkgs:List<String> = emptyList(),val webUri:String?=null,val icon:Int=0)
@@ -251,11 +253,43 @@ object ExpressLauncher {
                         TextButton(onClick={verifyReq=null}){Text("取消")}
                         TextButton(enabled=!busy,onClick={scope.launch{busy=true;val cookies=collectVerifyCookies(vr.verificationUrl,vr.cookies);val r=PickupSync.completeVerification(context,vr.source,cookies);if(r.isSuccess){verifyReq=null;accounts=PickupSync.load(context);status=PickupSync.syncAll(context);items=PickupStore.load(context);Toast.makeText(context,"验证完成",Toast.LENGTH_SHORT).show()}else{Toast.makeText(context,r.exceptionOrNull()?.message?:"验证失败",Toast.LENGTH_LONG).show()};busy=false}}){Text("我已完成")}
                     }
-                    AndroidView(modifier=Modifier.fillMaxWidth().weight(1f),factory={c->android.webkit.WebView(c).apply{
-                        settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.databaseEnabled=true;settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        android.webkit.CookieManager.getInstance().setAcceptCookie(true);android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,true)
-                        webViewClient=android.webkit.WebViewClient();loadUrl(vr.verificationUrl)
-                    }})
+                    AndroidView(modifier=Modifier.fillMaxWidth().weight(1f),factory={c->
+                        val cm=android.webkit.CookieManager.getInstance()
+                        cm.setAcceptCookie(true)
+                        val isPdd=vr.source==com.palmzzu.app.domain.pickup.PickupSource.PDD
+                        val pddHosts=listOf("https://mobile.yangkeduo.com","https://yangkeduo.com")
+                        val taobaoHosts=listOf("https://login.m.taobao.com","https://m.taobao.com","https://www.taobao.com","https://h5.m.taobao.com","https://main.m.taobao.com")
+                        val tmallHosts=listOf("https://pass.tmall.com","https://login.tmall.com","https://www.tmall.com","https://m.tmall.com")
+                        if(isPdd){
+                            clearVerifyCookies(cm,pddHosts,listOf("PDDAccessToken","pdd_user_id","pdd_user_uin"),null)
+                            vr.cookies.forEach{(k,v)->cm.setCookie("https://mobile.yangkeduo.com","$k=$v; Path=/")}
+                        }else{
+                            val names=listOf("unb","cookie2","_nk_","tracknick","_m_h5_tk","_m_h5_tk_enc")
+                            clearVerifyCookies(cm,taobaoHosts,names,".taobao.com")
+                            clearVerifyCookies(cm,tmallHosts,names,".tmall.com")
+                            vr.cookies.forEach{(k,v)->
+                                cm.setCookie("https://login.m.taobao.com","$k=$v; Path=/")
+                                cm.setCookie("https://www.taobao.com","$k=$v; Domain=.taobao.com; Path=/")
+                                cm.setCookie("https://pass.tmall.com","$k=$v; Path=/")
+                                cm.setCookie("https://www.tmall.com","$k=$v; Domain=.tmall.com; Path=/")
+                            }
+                        }
+                        cm.flush()
+                        android.webkit.WebView(c).apply{
+                            settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.databaseEnabled=true
+                            settings.loadWithOverviewMode=true;settings.useWideViewPort=true
+                            settings.userAgentString=PICKUP_VERIFY_UA
+                            settings.mixedContentMode=android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,true)
+                            webViewClient=object:android.webkit.WebViewClient(){
+                                override fun shouldOverrideUrlLoading(view:android.webkit.WebView?,request:android.webkit.WebResourceRequest?):Boolean{
+                                    val scheme=request?.url?.scheme?.lowercase()
+                                    return scheme!="http"&&scheme!="https"
+                                }
+                            }
+                            loadUrl(vr.verificationUrl)
+                        }
+                    })
                 }
             }
         }
@@ -285,6 +319,11 @@ private fun makeCodeBitmap(content:String,barcode:Boolean):android.graphics.Bitm
     for(x in 0 until w) for(y in 0 until h) bmp.setPixel(x,y,if(m[x,y])android.graphics.Color.BLACK else android.graphics.Color.WHITE)
     bmp
 }.getOrNull()
+
+private fun clearVerifyCookies(cm:android.webkit.CookieManager,hosts:List<String>,names:List<String>,domain:String?){
+    val d=if(domain.isNullOrBlank())"" else "; Domain=$domain"
+    for(base in hosts)for(name in names)cm.setCookie(base,"$name=; Path=/$d; Max-Age=0")
+}
 
 private fun collectVerifyCookies(url:String,seed:Map<String,String>):Map<String,String>{
     val out=seed.toMutableMap()

@@ -47,6 +47,22 @@ final class JwxtCacheIOS: ObservableObject {
         var list = manualExams(term); list.append(exam)
         d.set(list.map { ["title": $0.title, "time": $0.time, "location": $0.location, "seat": $0.seat, "examName": $0.examName, "teacher": $0.teacher, "note": $0.note] as [String: Any] }, forKey: key("manual", term)); bump()
     }
+    func updateManualExam(_ term: String, index: Int, exam: JwxtApiIOS.Exam) {
+        var list = manualExams(term); if list.indices.contains(index) { list[index] = exam }
+        d.set(list.map { ["title": $0.title, "time": $0.time, "location": $0.location, "seat": $0.seat, "examName": $0.examName, "teacher": $0.teacher, "note": $0.note] as [String: Any] }, forKey: key("manual", term)); bump()
+    }
+    func removeManualExam(_ term: String, index: Int) {
+        var list = manualExams(term); if list.indices.contains(index) { list.remove(at: index) }
+        d.set(list.map { ["title": $0.title, "time": $0.time, "location": $0.location, "seat": $0.seat, "examName": $0.examName, "teacher": $0.teacher, "note": $0.note] as [String: Any] }, forKey: key("manual", term)); bump()
+    }
+    func removeAutoExam(_ term: String, index: Int) {
+        var list = exams(term).items; if list.indices.contains(index) { list.remove(at: index) }
+        saveExams(term, list)
+    }
+    func replaceAutoWithManual(_ term: String, index: Int, exam: JwxtApiIOS.Exam) {
+        var list = exams(term).items; if list.indices.contains(index) { list.remove(at: index) }
+        saveExams(term, list); addManualExam(term, exam)
+    }
     func allExams(_ term: String) -> [JwxtApiIOS.Exam] { exams(term).items + manualExams(term) }
     func creditCourses() -> Snapshot<JwxtApiIOS.CreditCourse> {
         let rows = arr("jwxt_cache_credit_courses")

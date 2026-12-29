@@ -249,17 +249,17 @@ fun reminderSpecs(p:Plan,today:LocalDate):List<ReminderSpec>{
    val timeText=if(l.customStart.isNotBlank()&&l.customEnd.isNotBlank())"${l.customStart}-${l.customEnd}" else "${startRaw.substringBefore('-')}-${endRaw.substringAfter('-')}"
    val courseText="${l.name}${if(l.room.isNotBlank())" · "+l.room else ""} · $timeText"
    if(p.enabled){
-    val title="上课提醒：第${cnNum(l.first)}节开始上课"
+    val title="第${cnNum(l.first)}节开始上课"
     out+=ReminderSpec(atMs(d,start),title,courseText,d.toString(),l.id,"class|${l.id}|$d|start")
    }
    if(p.enabled&&p.start&&p.minutes>0){
     val lead=p.minutes
-    val title="上课提醒：距离第${cnNum(l.first)}节上课还有${lead}分钟"
+    val title="距离第${cnNum(l.first)}节上课还有${lead}分钟"
     out+=ReminderSpec(atMs(d,start.minusMinutes(lead.toLong())),title,courseText,d.toString(),l.id,"class|${l.id}|$d|pre")
    }
    if(p.enabled&&p.end){
     val lead=p.endMinutes.coerceAtLeast(0)
-    val title=if(lead>0)"下课提醒：距离第${cnNum(l.last)}节下课还有${lead}分钟" else "下课提醒：第${cnNum(l.last)}节已下课，放松下眼睛吧"
+    val title=if(lead>0)"距离第${cnNum(l.last)}节下课还有${lead}分钟" else "第${cnNum(l.last)}节已下课，放松下眼睛吧"
     out+=ReminderSpec(atMs(d,end.minusMinutes(lead.toLong())),title,courseText,d.toString(),l.id,"class|${l.id}|$d|end")
    }
   }

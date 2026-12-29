@@ -72,6 +72,18 @@ object JwxtCache {
         val list=manualExams(c,term).toMutableList();if(index in list.indices)list.removeAt(index)
         val arr=JSONArray();list.forEach{arr.put(examToJson(it))};sp(c).edit().putString(key("manual",term),arr.toString()).apply();bump()
     }
+    fun updateManualExam(c:Context,term:String,index:Int,exam:JwxtApi.Exam){
+        val list=manualExams(c,term).toMutableList();if(index in list.indices)list[index]=exam
+        val arr=JSONArray();list.forEach{arr.put(examToJson(it))};sp(c).edit().putString(key("manual",term),arr.toString()).apply();bump()
+    }
+    fun removeAutoExam(c:Context,term:String,index:Int){
+        val list=exams(c,term).items.toMutableList();if(index in list.indices)list.removeAt(index)
+        saveExams(c,term,list)
+    }
+    fun replaceAutoWithManual(c:Context,term:String,index:Int,exam:JwxtApi.Exam){
+        val list=exams(c,term).items.toMutableList();if(index in list.indices)list.removeAt(index)
+        saveExams(c,term,list);addManualExam(c,term,exam)
+    }
     private fun creditToJson(x:JwxtApi.CreditCourse)=JSONObject().put("title",x.title).put("code",x.code).put("group",x.group).put("credit",x.credit).put("nature",x.nature).put("term",x.term)
     private fun creditFromJson(o:JSONObject)=JwxtApi.CreditCourse(o.optString("title"),o.optString("code"),o.optString("group"),o.optString("credit"),o.optString("nature"),o.optString("term"))
     fun creditCourses(c:Context):Snapshot<JwxtApi.CreditCourse>{
