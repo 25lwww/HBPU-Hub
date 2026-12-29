@@ -266,7 +266,8 @@ enum ZhiyuanhuiAPI {
     private static func h5Post(_ api: String, _ fields: [String: String], session: ZyhSession) throws -> [String: Any] {
         var f = ["api": api, "apimode": "vmsapi"]
         f.merge(fields) { _, new in new }
-        return try check(post(h5, fields: f, headers: authHeaders(session)))
+        // 志愿汇已下线 appapi 的 common/api-public 入口，签到/签退改走 ogmapi 的 api/*.do。
+        return try check(post(ogapi + api + ".do", fields: f, headers: authHeaders(session)))
     }
     private static func dataArray(_ j: [String: Any]) -> [[String: Any]] {
         if let a = j["data"] as? [[String: Any]] { return a }

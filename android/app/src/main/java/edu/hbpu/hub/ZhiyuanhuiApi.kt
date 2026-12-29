@@ -93,8 +93,9 @@ object ZhiyuanhuiApi {
         return check(post(OGAPI+api+".do",f,authHeaders(session,platformOverride,tokenHeader)))
     }
     private fun h5(api:String,fields:Map<String,String>,session:Session):JSONObject{
+        // 志愿汇已下线 appapi 的 common/api-public 入口，签到/签退改走 ogmapi 的 api/*.do。
         val f=linkedMapOf("api" to api,"apimode" to "vmsapi");f.putAll(fields)
-        return check(post(H5,f,authHeaders(session)))
+        return check(post(OGAPI+api+".do",f,authHeaders(session)))
     }
     private fun dataArray(j:JSONObject):JSONArray{
         j.optJSONArray("data")?.let{return it}
