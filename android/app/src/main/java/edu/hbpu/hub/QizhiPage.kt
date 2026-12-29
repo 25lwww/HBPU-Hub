@@ -71,6 +71,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
     val savedCountdown=context.getSharedPreferences("qizhi_session",0).getInt("countdown_minutes",5)
     var countdownChoice by remember{mutableIntStateOf(if(COUNTDOWN_CHOICES.any{it.first==savedCountdown})savedCountdown else 5)}
     var projectAccounts by remember{mutableStateOf(mapOf<String,String>())}
+    var projectAccountGroups by remember{mutableStateOf(mapOf<String,List<String>>())}
     val shower=remember{QizhiSectionState(QizhiSection.SHOWER)}
     val drinking=remember{QizhiSectionState(QizhiSection.DRINKING)}
     val sections=listOf(shower,drinking)
@@ -134,12 +135,16 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         upsertDevice(device.copy(favourite=favourite))
     }
     suspend fun hydrateDevice(d:WaterDevice,base:QizhiClient.Session,lenient:Boolean=false):WaterDevice?{
-        if(projectAccounts.isEmpty()){
-            val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(emptyMap())}
-            if(map.isNotEmpty())projectAccounts=projectAccounts+map
+        if(projectAccounts.isEmpty()||projectAccountGroups.isEmpty()){
+            val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(mapOf(base.projectId to listOf(base.accountId)))}
+            if(groups.isNotEmpty()){
+                projectAccountGroups=projectAccountGroups+groups
+                projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
+            }
         }
-        val sessions=linkedMapOf(base.projectId to base)
-        for((pid,aid) in projectAccounts)sessionFor(pid,aid)?.let{sessions[pid]=it}
+        val sessions=linkedMapOf("${base.projectId}:${base.accountId}" to base)
+        for((pid,ids) in projectAccountGroups)for(aid in ids)sessions["$pid:$aid"]=base.copy(projectId=pid,accountId=aid)
+        for((pid,aid) in projectAccounts)sessionFor(pid,aid)?.let{sessions["$pid:$aid"]=it}
         var info:QizhiClient.FullDevice?=null
         var ledger=d.ledgerMac.takeIf{it.isNotBlank()}?:d.mac
         var matchedSession:QizhiClient.Session?=null
@@ -148,12 +153,19 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
             val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(s,candidate)}}.getOrNull()?:continue
             if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
         }
+        if(info==null){
+            val globals=listOf(base.copy(projectId="",accountId=""),base.copy(projectId="0",accountId="0"))
+            outer@ for(s in globals) for(candidate in candidates){
+                val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(s,candidate)}}.getOrNull()?:continue
+                if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
+            }
+        }
         val resolved=info?:return null
         if(resolved.projectId.isNotBlank()&&resolved.projectId!=base.projectId&&projectAccounts[resolved.projectId]==null){
             val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(emptyMap())}
             if(map.isNotEmpty())projectAccounts=projectAccounts+map
         }
-        val req=sessionFor(resolved.projectId)?:matchedSession?:base
+        val req=matchedSession?.takeIf{it.projectId==resolved.projectId}?:sessionFor(resolved.projectId)?:matchedSession?:base
         val order=withContext(Dispatchers.IO){runCatching{QizhiClient.queryUsing(req,resolved.sn)}}.getOrNull()
         if(!lenient&&(order==null||!order.apiOk||(order.orderNo.isNotBlank()&&!order.isOwner)))return null
         var keepOrder=""
@@ -335,7 +347,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         for(f in list){
             val existing=sections.flatMap{it.devices}.firstOrNull{it.mac==f.mac}
             if(existing!=null)continue
-            val hydrated=hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base)?:continue
+            val hydrated=hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base,true)?:continue
             val favs=QizhiStore.favorites(context,base)
             val favourite=favs.any{it.optString("snCode")==hydrated.sn&&it.optString("projectId")==hydrated.projectId}
             upsertDevice(hydrated.copy(favourite=favourite))
@@ -355,7 +367,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val base=session?:return
         scope.launch{st.busy=true
             val existing=sections.flatMap{it.devices}.firstOrNull{it.mac==f.mac}
-            val hydrated=existing?:hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base)
+            val hydrated=existing?:hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base,true)
             st.busy=false
             if(hydrated==null){st.status="未能核验设备信息/订单状态，暂不加入可控设备";return@launch}
             val favs=QizhiStore.favorites(context,base)
@@ -508,8 +520,9 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val base=session
         if(base!=null){
             phone=base.telephone
-            val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(mapOf(base.projectId to base.accountId))}
-            projectAccounts=map
+            val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(mapOf(base.projectId to listOf(base.accountId)))}
+            projectAccountGroups=groups
+            projectAccounts=groups.mapNotNull{(p,ids)->ids.singleOrNull()?.let{p to it}}.toMap()+(base.projectId to base.accountId)
             loadLocalState(base)
             restoreFavorites(base)
             reconcilePending(base)

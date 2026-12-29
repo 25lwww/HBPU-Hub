@@ -318,6 +318,23 @@ enum QizhiAPI {
     }
 
     /// 同一登录用户在各关联项目下的账户；不猜其他用户、无效 ID 或同项目多账户。
+    /** 每个项目下的全部账户，扫码/附近设备逐账户尝试，避免同项目多账户被过滤。 */
+    static func projectAccountGroups(_ s: QzSession) -> [String: [String]] {
+        let j = request(path: "/user/project/list", method: "GET", fields: authFields(s))
+        var grouped: [String: [String: Bool]] = [s.projectId: [s.accountId: true]]
+        if let raw = j["data"] as? [[String: Any]] {
+            for item in raw {
+                let uid = str(item["userId"])
+                if !uid.isEmpty, uid != s.userId { continue }
+                let project = str(item["projectId"])
+                let account = str(item["accountId"])
+                guard let p = Int64(project), p > 0, let a = Int64(account), a > 0 else { continue }
+                grouped[project, default: [:]][account] = true
+            }
+        }
+        return grouped.mapValues { Array($0.keys) }
+    }
+
     static func projectAccounts(_ s: QzSession) -> [String: String] {
         let j = request(path: "/user/project/list", method: "GET", fields: authFields(s))
         guard let raw = j["data"] as? [[String: Any]] else { return [s.projectId: s.accountId] }

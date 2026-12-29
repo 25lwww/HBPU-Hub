@@ -162,6 +162,21 @@ object QizhiClient {
         return consume==0.0&&pre>0.0&&preAfter==pre
     }
     /** 同一登录用户在各关联项目下的账户；不猜其他用户、无效 ID 或同项目多账户。 */
+    /** 返回每个项目下所有可用账户，用于扫码/附近设备逐账户尝试。 */
+    fun projectAccountGroups(s:Session):Map<String,List<String>>{
+        val out=linkedMapOf<String,MutableSet<String>>()
+        out.getOrPut(s.projectId){linkedSetOf()}.add(s.accountId)
+        val j=request("/user/project/list","GET",auth(s))
+        val a=j.optJSONArray("data")?:return out.mapValues{it.value.toList()}
+        for(i in 0 until a.length()){
+            val o=a.optJSONObject(i)?:continue
+            val uid=o.optString("userId");if(uid.isNotBlank()&&uid!=s.userId)continue
+            val p=o.optString("projectId");val id=o.optString("accountId")
+            if(p.toLongOrNull()?.let{it>0}!=true||id.toLongOrNull()?.let{it>0}!=true)continue
+            out.getOrPut(p){linkedSetOf()}.add(id)
+        }
+        return out.mapValues{it.value.toList()}
+    }
     fun projectAccountMap(s:Session):Map<String,String>{
         val j=request("/user/project/list","GET",auth(s))
         val a=j.optJSONArray("data")?:return mapOf(s.projectId to s.accountId)

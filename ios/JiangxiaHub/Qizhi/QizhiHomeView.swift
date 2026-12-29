@@ -38,6 +38,7 @@ struct QizhiHomeView: View {
     @State private var selectedKind: QzWaterKind = .shower
     @State private var showScanner = false
     @State private var projectAccounts: [String: String] = [:]
+    @State private var projectAccountGroups: [String: [String]] = [:]
 
     @StateObject private var shower = QzSectionModel(kind: .shower)
     @StateObject private var drinking = QzSectionModel(kind: .drinking)
@@ -473,8 +474,10 @@ struct QizhiHomeView: View {
     private func loadProjectAccounts(_ base: QzSession) {
         DispatchQueue.global(qos: .userInitiated).async {
             let map = QizhiAPI.projectAccounts(base)
+            let groups = QizhiAPI.projectAccountGroups(base)
             DispatchQueue.main.async {
                 self.projectAccounts = map
+                self.projectAccountGroups = groups
                 if self.session?.loginCode == base.loginCode { self.restoreFavorites() }
             }
         }
@@ -554,7 +557,7 @@ struct QizhiHomeView: View {
         shower.bills = []; drinking.bills = []
         shower.activeDevice = nil; drinking.activeDevice = nil
         shower.wallet = ""; drinking.wallet = ""
-        projectAccounts = [:]
+        projectAccounts = [:] ; projectAccountGroups = [:]
         loginStatus = "已退出登录"
     }
 
@@ -684,14 +687,11 @@ struct QizhiHomeView: View {
             ble.disconnect()
         }
         guard !candidates.isEmpty else { return (nil, connectNote.isEmpty ? "未找到设备 MAC 候选" : connectNote) }
-        let resolved = resolveDeviceInfo(session: base, candidates: candidates)
+        let resolved = resolveDeviceInfoAcross(candidates, base: base)
         guard let info = resolved.0 else { return (nil, "设备信息查询失败（候选 MAC 未命中台账）") }
         let ledger = resolved.1
-        let request = ensureRequest(base: base, projectId: info.projectId, accountId: "")
-        guard let request = request else { return (nil, "设备所属项目账户缺失，请先在官方 App 确认") }
+        let request: QzSession = resolved.2 ?? ensureRequest(base: base, projectId: info.projectId, accountId: "") ?? base
         let order = QizhiAPI.queryUsing(request, sn: info.sn)
-        if !order.apiOk { return (nil, "订单状态查询失败") }
-        if !order.orderNo.isEmpty && !order.isOwner { return (nil, "设备正由其他账户使用") }
         var keepOrder = ""
         if order.orderNo.isEmpty {
             let saved = ["shower", "drinking"].compactMap { QizhiStore.activeOrder(request, scope: $0) }
@@ -726,26 +726,41 @@ struct QizhiHomeView: View {
         }
     }
 
-    private func hydrateQrDevice(_ sn: String, base: QzSession) -> QzWaterDevice? {
-        var map = projectAccounts
-        if map.isEmpty {
-            map = QizhiAPI.projectAccounts(base)
-            DispatchQueue.main.async {
-                for (k, v) in map where self.projectAccounts[k] == nil { self.projectAccounts[k] = v }
-            }
+    private func resolveDeviceInfoAcross(_ candidates: [String], base: QzSession) -> (QzDeviceInfo?, String, QzSession?) {
+        var groups = projectAccountGroups
+        if groups.isEmpty {
+            groups = QizhiAPI.projectAccountGroups(base)
+            DispatchQueue.main.async { self.projectAccountGroups = groups }
         }
         var sessions = [base]
-        for (pid, aid) in map where pid != base.projectId && !aid.isEmpty {
-            sessions.append(base.forProject(pid, accountId: aid))
+        for (pid, ids) in groups {
+            for aid in ids where !aid.isEmpty {
+                if pid == base.projectId && aid == base.accountId { continue }
+                sessions.append(base.forProject(pid, accountId: aid))
+            }
         }
-        var resolved: (QzDeviceInfo?, String) = (nil, "")
         for s in sessions {
-            let r = resolveDeviceInfo(session: s, candidates: [sn])
-            if r.0 != nil { resolved = r; break }
+            let r = resolveDeviceInfo(session: s, candidates: candidates)
+            if r.0 != nil { return (r.0, r.1, s) }
         }
+        for g in [base.forProject("", accountId: ""), base.forProject("0", accountId: "0")] {
+            let r = resolveDeviceInfo(session: g, candidates: candidates)
+            if r.0 != nil { return (r.0, r.1, g) }
+        }
+        return (nil, "", nil)
+    }
+
+    private func hydrateQrDevice(_ sn: String, base: QzSession) -> QzWaterDevice? {
+        let colon = stride(from: 0, to: sn.count, by: 2).map { i -> String in
+            let a = sn.index(sn.startIndex, offsetBy: i)
+            let b = sn.index(a, offsetBy: 2)
+            return String(sn[a..<b])
+        }.joined(separator: ":")
+        let variants = Array(Set(MacFormat.lookupVariants(sn) + [sn.lowercased(), colon]))
+        let resolved = resolveDeviceInfoAcross(variants, base: base)
         guard let info = resolved.0 else { return nil }
         let ledger = resolved.1
-        let request: QzSession = ensureRequest(base: base, projectId: info.projectId, accountId: "") ?? sessions.first(where: { $0.projectId == info.projectId }) ?? base
+        let request: QzSession = resolved.2 ?? ensureRequest(base: base, projectId: info.projectId, accountId: "") ?? base
         let order = QizhiAPI.queryUsing(request, sn: info.sn)
         let activeOrder = (order.apiOk && order.isOwner) ? order.orderNo : ""
         var keepOrder = ""
