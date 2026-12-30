@@ -217,7 +217,7 @@ enum QizhiAPI {
         req.httpMethod = method
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("HBPUHub/0.3 iOS", forHTTPHeaderField: "User-Agent")
+        req.setValue("JiangxiaHub/0.3 iOS", forHTTPHeaderField: "User-Agent")
         if let pid = fields.first(where: { $0.0 == "projectId" })?.1, pid != "0" {
             req.setValue(pid, forHTTPHeaderField: "Config-Project")
             req.setValue(configKeys, forHTTPHeaderField: "Config-Keys")

@@ -92,7 +92,7 @@ object QizhiClient {
 
     private fun request(path:String,method:String,fields:Map<String,String>):JSONObject{
         val query=if(method=="GET"&&fields.isNotEmpty())fields.entries.joinToString("&"){enc(it.key)+"="+enc(it.value)} else ""
-        val conn=(URL(BASE+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","HBPUHub/0.2 Android");fields["projectId"]?.takeIf{it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
+        val conn=(URL(BASE+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","JiangxiaHub/0.2 Android");fields["projectId"]?.takeIf{it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
         try{
             if(method=="POST"){
                 conn.doOutput=true;conn.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")

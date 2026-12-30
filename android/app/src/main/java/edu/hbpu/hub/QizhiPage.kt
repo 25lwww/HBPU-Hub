@@ -184,6 +184,31 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
             accountId=req.accountId,ledgerMac=ledger,activeOrder=active.ifBlank{keepOrder},
             owner=active.isNotBlank()||keepOrder.isNotBlank())
     }
+    /** 淋浴与江夏一致：只用登录默认项目解析设备并查询订单，不经过饮水多项目/全局兜底。 */
+    suspend fun hydrateShower(d:WaterDevice,base:QizhiClient.Session):WaterDevice?{
+        var info:QizhiClient.FullDevice?=null
+        var ledger=d.ledgerMac.takeIf{it.isNotBlank()}?:d.mac
+        for(candidate in MacFormat.lookupVariants(d.mac)){
+            val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(base,candidate)}}.getOrNull()?:continue
+            if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;break}
+        }
+        val resolved=info?:return null
+        val order=withContext(Dispatchers.IO){runCatching{QizhiClient.queryUsing(base,resolved.sn)}}.getOrNull()?:return null
+        if(!order.apiOk||(order.orderNo.isNotBlank()&&!order.isOwner))return null
+        var keepOrder=""
+        if(order.orderNo.isBlank()){
+            val saved=QizhiStore.activeOrder(context,base,QizhiSection.SHOWER.storageKey)
+            if(saved?.optString("sn")==resolved.sn){
+                val savedOrder=saved.optString("order")
+                if(savedOrder.isNotBlank()&&withContext(Dispatchers.IO){QizhiClient.unsettledPreDeduct(base,resolved.sn,savedOrder)}!=false)keepOrder=savedOrder
+            }
+        }
+        return d.copy(name=resolved.name,sn=resolved.sn,id=resolved.id,projectId=resolved.projectId,
+            bigTypeId=resolved.bigTypeId,smallTypeId=resolved.smallTypeId,isBle=resolved.isBle?:true,
+            ledgerMac=ledger,bigTypeName=resolved.bigTypeName,smallTypeName=resolved.smallTypeName,
+            realMac=resolved.realMac,activeOrder=order.orderNo.takeIf{order.isOwner}.orEmpty().ifBlank{keepOrder},
+            owner=order.orderNo.isNotBlank()&&order.isOwner||keepOrder.isNotBlank())
+    }
     fun bindQr(raw:String){
         val base=session?:run{stateOf(selected).status="请先登录趣智校园";return}
         val sn=parseQizhiQrSn(raw)
@@ -230,7 +255,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         for(j in QizhiStore.favorites(context,base)){
             val d=favoriteDevice(j,base)
             val favs=QizhiStore.favorites(context,base)
-            val hydrated=hydrateDevice(d,base)?:d
+            val hydrated=if(d.kind==QizhiSection.SHOWER)hydrateShower(d,base)?:d else hydrateDevice(d,base)?:d
             val favourite=favs.any{it.optString("snCode")==hydrated.sn&&it.optString("projectId")==hydrated.projectId}
             upsertDevice(hydrated.copy(favourite=favourite))
         }
@@ -347,7 +372,9 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         for(f in list){
             val existing=sections.flatMap{it.devices}.firstOrNull{it.mac==f.mac}
             if(existing!=null)continue
-            val hydrated=hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base,true)?:continue
+            val candidate=WaterDevice("热水器",f.mac,"","","",0,0,null)
+            val hydrated=if(st.section==QizhiSection.SHOWER)hydrateShower(candidate,base) else hydrateDevice(candidate,base,true)
+            if(hydrated==null)continue
             val favs=QizhiStore.favorites(context,base)
             val favourite=favs.any{it.optString("snCode")==hydrated.sn&&it.optString("projectId")==hydrated.projectId}
             upsertDevice(hydrated.copy(favourite=favourite))
@@ -367,7 +394,8 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val base=session?:return
         scope.launch{st.busy=true
             val existing=sections.flatMap{it.devices}.firstOrNull{it.mac==f.mac}
-            val hydrated=existing?:hydrateDevice(WaterDevice("热水器",f.mac,"","","",0,0,null),base,true)
+            val candidate=WaterDevice("热水器",f.mac,"","","",0,0,null)
+            val hydrated=existing?:if(st.section==QizhiSection.SHOWER)hydrateShower(candidate,base) else hydrateDevice(candidate,base,true)
             st.busy=false
             if(hydrated==null){st.status="未能核验设备信息/订单状态，暂不加入可控设备";return@launch}
             val favs=QizhiStore.favorites(context,base)
