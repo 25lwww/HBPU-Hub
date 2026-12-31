@@ -189,6 +189,7 @@ struct ZhiyuanhuiView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             account = session?.username ?? account
+            if code.isEmpty, let s = session { code = ZhiyuanhuiAPI.savedSignCode(userId: s.userId) }
             locator.onUpdate = { loc in afterLocation(loc) }
             if session != nil && !loadedOnce { reloadAll() }
         }
@@ -244,6 +245,9 @@ struct ZhiyuanhuiView: View {
                     if let d = signActivity, d.startMillis != nil {
                         Button("加入系统日历") { addSignCalendar() }.font(.system(size: 12)).foregroundColor(palette.accent)
                     }
+                    if st.operation == "sign_out" {
+                        Button("立即签退") { fillSignCodeAndGo() }.font(.system(size: 12)).foregroundColor(palette.accent)
+                    }
                 } else {
                     Text("当前没有可签到或签退的活动").font(.system(size: 13)).foregroundColor(palette.secondary)
                 }
@@ -252,14 +256,20 @@ struct ZhiyuanhuiView: View {
                 if signups.isEmpty {
                     Text("暂无已报名活动").font(.system(size: 13)).foregroundColor(palette.secondary)
                 } else {
-                    ForEach(signups) { a in activityCard(a) }
+                    ForEach(signups) { a in
+                        let active = signState?.operation == "sign_out" && (a.id == signActivity?.id || a.title == signActivity?.title)
+                        activityCard(a, showSignOut: active)
+                    }
                 }
             }
             sectionBox("附近活动（\(nearby.count)）") {
                 if nearby.isEmpty {
                     Text("获取当前位置后显示附近志愿活动").font(.system(size: 13)).foregroundColor(palette.secondary)
                 } else {
-                    ForEach(nearby) { a in activityCard(a) }
+                    ForEach(nearby) { a in
+                        let active = signState?.operation == "sign_out" && (a.id == signActivity?.id || a.title == signActivity?.title)
+                        activityCard(a, showSignOut: active)
+                    }
                 }
             }
             sectionBox("历史记录（\(records.count)）") {
@@ -283,7 +293,11 @@ struct ZhiyuanhuiView: View {
             sectionBox("活动编码签到 / 签退") {
                 Text(signState?.operation == "sign_out" ? "当前活动已签到，下一步为签退" : "当前没有进行中的签到，下一步为签到")
                     .font(.system(size: 13)).foregroundColor(palette.fg)
-                TextField("6位活动编码", text: Binding(get: { code }, set: { code = String($0.filter { $0.isLetter || $0.isNumber }.uppercased().prefix(6)) }))
+                TextField("6位活动编码", text: Binding(get: { code }, set: { v in
+                    let nv = String(v.filter { $0.isLetter || $0.isNumber }.uppercased().prefix(6))
+                    code = nv
+                    if let s = session, !preview, signState?.operation == "sign_out" { ZhiyuanhuiAPI.saveSignCode(userId: s.userId, code: nv) }
+                }))
                     .textFieldStyle(RoundedBorderTextFieldStyle())
                     .autocapitalization(.allCharacters)
                     .disableAutocorrection(true)
@@ -412,12 +426,13 @@ struct ZhiyuanhuiView: View {
         .cornerRadius(13)
     }
 
-    private func activityCard(_ a: ZyhActivity) -> some View {
+    private func activityCard(_ a: ZyhActivity, showSignOut: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(a.title).font(.system(size: 14, weight: .medium)).foregroundColor(palette.fg)
                 Spacer()
                 Button("加入日历") { addCalendar(a) }.font(.system(size: 12)).foregroundColor(palette.accent)
+                if showSignOut { Button("立即签退") { fillSignCodeAndGo() }.font(.system(size: 12)).foregroundColor(palette.accent) }
             }
             let meta = [a.dept, a.status, a.hours > 0 ? String(format: "%.1f 小时", a.hours) : ""].filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta.isEmpty { Text(meta).font(.system(size: 12)).foregroundColor(palette.secondary) }
@@ -515,7 +530,8 @@ struct ZhiyuanhuiView: View {
                 }
                 DispatchQueue.main.async {
                     self.session = s; self.account = s.username; self.password = ""; self.preview = false
-                    self.clearUserData(); self.busy = false; self.status = ""
+                    self.clearUserData(); self.code = ZhiyuanhuiAPI.savedSignCode(userId: s.userId)
+                    self.busy = false; self.status = ""
                     self.reloadAll()
                 }
             } catch {
@@ -607,7 +623,13 @@ struct ZhiyuanhuiView: View {
                 DispatchQueue.main.async {
                     self.signActivity = detail
                     self.status = "\(detail.title)：\(msg)"
-                    self.code = ""
+                    if operation == "sign_in" {
+                        ZhiyuanhuiAPI.saveSignCode(userId: s.userId, code: clean)
+                        self.code = clean
+                    } else {
+                        ZhiyuanhuiAPI.clearSignCode(userId: s.userId)
+                        self.code = ""
+                    }
                     self.busy = false
                     self.loadedOnce = false
                     self.reloadAll(showMessage: false)
@@ -616,6 +638,16 @@ struct ZhiyuanhuiView: View {
                 DispatchQueue.main.async { self.busy = false; self.handleError(error, prefix: "签到失败") }
             }
         }
+    }
+
+    private func fillSignCodeAndGo() {
+        guard let s = session else { status = "请先登录志愿汇"; return }
+        let saved = ZhiyuanhuiAPI.savedSignCode(userId: s.userId)
+        let value = saved.isEmpty ? code : saved
+        if value.count != 6 {
+            status = "未找到当前活动的6位编码，请在打卡页手动输入"; tab = 1; return
+        }
+        code = value; tab = 1; status = "已填入6位活动编码，请获取当前位置后签退"
     }
 
     private func addCalendar(_ a: ZyhActivity) {

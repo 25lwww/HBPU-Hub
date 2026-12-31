@@ -42,4 +42,10 @@ object ZhiyuanhuiStore {
         ZhiyuanhuiApi.Session(j.getString("authorization"),j.getString("userId"),j.optString("platformId","3"),j.optString("username"))
     }.getOrNull()
     fun clear(c:Context){prefs(c).edit().clear().apply()}
+    private const val CODE_PREF="zyh_codes"
+    private fun codePrefs(c:Context)=c.getSharedPreferences(CODE_PREF,Context.MODE_PRIVATE)
+    private fun codeKey(userId:String)="sign_code_$userId"
+    fun signCode(c:Context,userId:String):String=codePrefs(c).getString(codeKey(userId),"")?: ""
+    fun saveSignCode(c:Context,userId:String,code:String){if(code.isBlank())codePrefs(c).edit().remove(codeKey(userId)).apply() else codePrefs(c).edit().putString(codeKey(userId),code).apply()}
+    fun clearSignCode(c:Context,userId:String){codePrefs(c).edit().remove(codeKey(userId)).apply()}
 }

@@ -128,6 +128,17 @@ enum ZhiyuanhuiAPI {
         return nil
     }
 
+    static func savedSignCode(userId: String) -> String {
+        UserDefaults.standard.string(forKey: "zyh_sign_code_\(userId)") ?? ""
+    }
+    static func saveSignCode(userId: String, code: String) {
+        if code.isEmpty { UserDefaults.standard.removeObject(forKey: "zyh_sign_code_\(userId)") }
+        else { UserDefaults.standard.set(code, forKey: "zyh_sign_code_\(userId)") }
+    }
+    static func clearSignCode(userId: String) {
+        UserDefaults.standard.removeObject(forKey: "zyh_sign_code_\(userId)")
+    }
+
     static func clearSession() {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                    kSecAttrService as String: keychainService,

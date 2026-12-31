@@ -112,7 +112,7 @@ private fun previewRecords():List<ZyhRecord>{
     var nearby by remember{mutableStateOf(emptyList<ZyhActivity>())}
     var signups by remember{mutableStateOf(emptyList<ZyhActivity>())}
     var records by remember{mutableStateOf(emptyList<ZyhRecord>())}
-    var code by remember{mutableStateOf("")}
+    var code by remember{mutableStateOf(session?.let{ZhiyuanhuiStore.signCode(context,it.userId)}.orEmpty())}
     var location by remember{mutableStateOf<Location?>(null)}
     var locationStatus by remember{mutableStateOf("尚未获取当前位置")}
     var loadedOnce by remember{mutableStateOf(false)}
@@ -171,6 +171,7 @@ private fun previewRecords():List<ZyhRecord>{
                 val s=withContext(Dispatchers.IO){ZhiyuanhuiApi.login(account,password)}
                 if(!ZhiyuanhuiStore.save(context,s)){status="登录成功，但保存本机会话失败，请重试";return@launch}
                 session=s;account=s.username;password="";preview=false;clearUserData()
+                code=ZhiyuanhuiStore.signCode(context,s.userId)
                 reloadAll(false)
                 status=""
             }catch(t:Throwable){status="登录失败：${t.message?:t.javaClass.simpleName}"}
@@ -231,7 +232,13 @@ private fun previewRecords():List<ZyhRecord>{
                 if(dist>nearest.radius){status="距${nearest.address}约 ${dist.roundToInt()} 米，超出 ${nearest.radius.roundToInt()} 米签到范围";return@launch}
                 val msg=withContext(Dispatchers.IO){ZhiyuanhuiApi.submitSign(s,op,detail.id,clean,bd.first,bd.second)}
                 status="${detail.title}：$msg"
-                code=""
+                if(op=="sign_in"){
+                    ZhiyuanhuiStore.saveSignCode(context,s.userId,clean)
+                    code=clean
+                }else{
+                    ZhiyuanhuiStore.clearSignCode(context,s.userId)
+                    code=""
+                }
                 val newState=withContext(Dispatchers.IO){runCatching{ZhiyuanhuiApi.signState(s)}.getOrNull()}
                 signState=newState
                 signActivity=null
@@ -239,6 +246,12 @@ private fun previewRecords():List<ZyhRecord>{
             }catch(t:Throwable){handleError(t,"签到失败")}
             finally{busy=false}
         }
+    }
+    fun fillSignCodeAndGo(){
+        val s=session?:run{status="请先登录志愿汇";return}
+        val saved=ZhiyuanhuiStore.signCode(context,s.userId).ifBlank{code}
+        if(saved.length!=6){status="未找到当前活动的6位编码，请在打卡页手动输入";tab=1;return}
+        code=saved;tab=1;status="已填入6位活动编码，请获取当前位置后签退"
     }
     fun addCalendar(a:ZyhActivity){
         if(a.startMillis==null){status="该活动没有开始时间，暂时不能写入日历";return}
@@ -308,15 +321,22 @@ private fun previewRecords():List<ZyhRecord>{
                             Text(if(st.operation=="sign_out")"已签到，待签退${if(title!=null)"：$title" else ""}" else "当前可以签到${if(title!=null)"：$title" else ""}",fontSize=13.sp)
                             if(st.signTime.isNotBlank())Text("签到时间：${st.signTime}",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             if(signActivity!=null&&signActivity?.startMillis!=null)TextButton(onClick={addSignCalendar()}){Text("加入系统日历")}
+                            if(st.operation=="sign_out")TextButton(onClick={fillSignCodeAndGo()}){Text("立即签退")}
                         }
                     }
                     ZhiyuanhuiSection("已报名活动（${signups.size}）"){
                         if(signups.isEmpty())Text("暂无已报名活动",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        else signups.forEach{a->ZyhActivityCard(a,onCalendar={addCalendar(a)})}
+                        else signups.forEach{a->
+                            val active=signState?.operation=="sign_out"&&(a.id==signActivity?.id||a.title==signActivity?.title)
+                            ZyhActivityCard(a,onCalendar={addCalendar(a)},onSignOut=if(active){{fillSignCodeAndGo()}} else null)
+                        }
                     }
                     ZhiyuanhuiSection("附近活动（${nearby.size}）"){
                         if(nearby.isEmpty())Text("获取当前位置后显示附近志愿活动",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        else nearby.forEach{a->ZyhActivityCard(a,onCalendar={addCalendar(a)})}
+                        else nearby.forEach{a->
+                            val active=signState?.operation=="sign_out"&&(a.id==signActivity?.id||a.title==signActivity?.title)
+                            ZyhActivityCard(a,onCalendar={addCalendar(a)},onSignOut=if(active){{fillSignCodeAndGo()}} else null)
+                        }
                     }
                     ZhiyuanhuiSection("历史记录（${records.size}）"){
                         if(records.isEmpty())Text("暂无历史记录",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -327,7 +347,7 @@ private fun previewRecords():List<ZyhRecord>{
                     if(preview)Text("预览模式不可签到；登录后可输入活动编码并校验定位。",fontSize=13.sp,color=MaterialTheme.colorScheme.primary)
                     ZhiyuanhuiSection("活动编码签到 / 签退"){
                         Text(if(signState?.operation=="sign_out")"当前活动已签到，下一步为签退" else "当前没有进行中的签到，下一步为签到",fontSize=13.sp)
-                        OutlinedTextField(value=code,onValueChange={v->code=v.filter{it.isLetterOrDigit()}.uppercase(Locale.US).take(6)},modifier=Modifier.fillMaxWidth(),label={Text("6位活动编码")},singleLine=true,enabled=!busy&&!preview)
+                        OutlinedTextField(value=code,onValueChange={v->val nv=v.filter{it.isLetterOrDigit()}.uppercase(Locale.US).take(6);code=nv;val s=session;if(s!=null&&!preview&&signState?.operation=="sign_out")ZhiyuanhuiStore.saveSignCode(context,s.userId,nv)},modifier=Modifier.fillMaxWidth(),label={Text("6位活动编码")},singleLine=true,enabled=!busy&&!preview)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text("定位：$locationStatus",Modifier.weight(1f),fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)
                             TextButton(onClick={locateNow()},enabled=!busy&&!preview){Text("获取当前位置")}
@@ -421,11 +441,12 @@ private fun previewRecords():List<ZyhRecord>{
         Column(Modifier.padding(10.dp)){Text(value,fontSize=17.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary);Text(label,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
-@Composable private fun ZyhActivityCard(a:ZyhActivity,onCalendar:()->Unit){
+@Composable private fun ZyhActivityCard(a:ZyhActivity,onCalendar:()->Unit,onSignOut:(()->Unit)?=null){
     Column(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             Text(a.title,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.Medium)
             TextButton(onClick=onCalendar){Text("加入日历",fontSize=12.sp)}
+            if(onSignOut!=null)TextButton(onClick=onSignOut){Text("立即签退",fontSize=12.sp)}
         }
         val hoursText=if(a.hours>0.0)String.format(Locale.US,"%.1f 小时",a.hours) else ""
         val meta=listOf(a.dept,a.status,hoursText).filter{it.isNotBlank()}.joinToString(" · ")
