@@ -29,7 +29,11 @@ data class PgHealth(val healthy:Boolean,val faultDesc:String,val msgId:String)
 data class PgLastOrder(val orderNo:String,val goodsId:String,val goodsName:String)
 data class PgSku(
     val skuId:String,val name:String,val categoryName:String,val price:String,val originPrice:String,
-    val unit:String,val description:String,val canUse:Boolean
+    val unit:String,val description:String,val canUse:Boolean,val durationMinutes:Int=0
+)
+data class PgOrder(
+    val orderNo:String,val orderId:String,val orderStatus:Int,val amount:Double,
+    val goodsId:String,val skuId:String,val name:String,val mode:String
 )
 data class PgBundle(
     val scan:PgScan,val goods:PgGoods,val health:PgHealth?,val attachments:List<PgAttach>,
@@ -57,6 +61,17 @@ object PangguaiApi {
     private data class Resp(val code:Int,val text:String,val json:JSONObject?)
     private fun enc(s:String)=URLEncoder.encode(s,"UTF-8")
     private fun form(fields:List<Pair<String,String>>)=fields.joinToString("&"){enc(it.first)+"="+enc(it.second)}
+    private fun str(o:JSONObject,key:String):String{
+        val v=o.opt(key)?:return ""
+        if(v==JSONObject.NULL)return ""
+        val text=v.toString().trim()
+        return if(text.equals("null",true)||text.equals("undefined",true))"" else text
+    }
+    private fun durationMinutes(o:JSONObject):Int{
+        val raw=str(o,"useTime").ifBlank{str(o,"duration").ifBlank{str(o,"time")}}
+        val n=raw.takeWhile{it.isDigit()}.toIntOrNull()?:0
+        return n.coerceAtLeast(0)
+    }
 
     private fun device():Pair<String,String>{
         val brand=if(Build.BRAND.isNullOrBlank())"Android" else Build.BRAND
@@ -104,36 +119,81 @@ object PangguaiApi {
     }
     fun scan(key:String,value:String,token:String,context:android.content.Context):PgScan{
         val d=call("/goods/scan/v2",listOf(key to value),token,context) as? JSONObject ?: throw PgException("设备二维码解析失败")
-        val id=d.optString("id");if(id.isBlank())throw PgException("未找到设备")
-        return PgScan(id,d.optString("categoryCode"),d.optString("categoryName"),d.optString("type"),d.optString("shopId"),d.optBoolean("shopCanReserve",false))
+        val id=str(d,"id");if(id.isBlank())throw PgException("未找到设备")
+        return PgScan(id,str(d,"categoryCode"),str(d,"categoryName"),str(d,"type"),str(d,"shopId"),d.optBoolean("shopCanReserve",false))
     }
     fun details(goodsId:String,token:String,context:android.content.Context):PgGoods{
         val d=call("/goods/normal/details",listOf("goodsId" to goodsId),token,context) as? JSONObject ?: throw PgException("设备详情为空")
         val pays=mutableListOf<Int>();d.optJSONArray("payTypes")?.let{a->for(i in 0 until a.length())a.optString(i).toIntOrNull()?.let{pays.add(it)}}
-        return PgGoods(d.optString("goodsId").ifBlank{goodsId},d.optString("name").ifBlank{"未命名设备"},d.optString("categoryCode"),d.optString("brandName"),d.optString("orgName"),d.optString("shopId"),d.optString("machineId"),d.optString("goodsType"),pays,d.optInt("isBluetooth",0),d.optInt("isReserve",0),d.optInt("remainTime",0),d.optString("deviceErrorCode"),d.optString("deviceErrorMsg"),d.optString("announcementContent"),d.optString("serviceTelephone"),d.optInt("soldState",0))
+        val errRaw=str(d,"deviceErrorCode");val err=if(errRaw=="0"||errRaw.equals("false",true))"" else errRaw
+        val errMsg=str(d,"deviceErrorMsg")
+        return PgGoods(str(d,"goodsId").ifBlank{goodsId},str(d,"name").ifBlank{"未命名设备"},str(d,"categoryCode"),str(d,"brandName"),str(d,"orgName"),str(d,"shopId"),str(d,"machineId"),str(d,"goodsType"),pays,d.optInt("isBluetooth",0),d.optInt("isReserve",0),d.optInt("remainTime",0),err,errMsg,str(d,"announcementContent"),str(d,"serviceTelephone"),d.optInt("soldState",0))
     }
     fun attachments(goodsId:String,token:String,context:android.content.Context):List<PgAttach>{
         val d=call("/goods/attachList/v3",listOf("goodsId" to goodsId),token,context);val arr=d as? JSONArray ?: return emptyList();val out=mutableListOf<PgAttach>()
-        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val n=o.optString("name");if(n.isNotBlank())out.add(PgAttach(n,o.optString("price"),o.optString("description"),o.optString("categoryName"),o.optString("tags")))}
+        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val n=str(o,"name");if(n.isNotBlank())out.add(PgAttach(n,str(o,"price"),str(o,"description"),str(o,"categoryName"),str(o,"tags")))}
         return out
     }
     fun reserves(goodsId:String,token:String,context:android.content.Context):List<PgReserve>{
         val d=call("/appointNew/canUseList",listOf("goodsId" to goodsId),token,context) as? JSONObject ?: return emptyList();val arr=d.optJSONArray("items")?:return emptyList();val out=mutableListOf<PgReserve>()
-        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val n=o.optString("functionName");if(n.isNotBlank())out.add(PgReserve(n,o.optString("functionDescribe"),o.optString("shopName"),o.optString("deviceName"),o.optString("price"),o.optString("needMinutes")))}
+        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val n=str(o,"functionName");if(n.isNotBlank())out.add(PgReserve(n,str(o,"functionDescribe"),str(o,"shopName"),str(o,"deviceName"),str(o,"price"),str(o,"needMinutes")))}
         return out
     }
     fun health(goodsId:String,token:String,context:android.content.Context):PgHealth?{
         val d=call("/trade/check_device_status",listOf("goodsId" to goodsId),token,context) as? JSONObject ?: return null
-        return PgHealth(if(d.has("health"))d.optBoolean("health",true) else true,d.optString("faultDesc"),d.optString("msgId"))
+        return PgHealth(if(d.has("health"))d.optBoolean("health",true) else true,str(d,"faultDesc"),str(d,"msgId"))
     }
     fun lastOrder(goodsId:String,token:String,context:android.content.Context):PgLastOrder?{
         val d=call("/shower/goods/lastOrder",listOf("goodsId" to goodsId),token,context) as? JSONObject ?: return null
-        return PgLastOrder(d.optString("lastOrderNo"),d.optString("lastGoodsId"),d.optString("lastGoodsName"))
+        return PgLastOrder(str(d,"lastOrderNo"),str(d,"lastGoodsId"),str(d,"lastGoodsName"))
     }
     fun skus(goodsId:String,token:String,context:android.content.Context):List<PgSku>{
         val d=call("/goods/normal/skus",listOf("goodsId" to goodsId),token,context);val arr=when(d){is JSONArray->d;is JSONObject->d.optJSONArray("skus")?:d.optJSONArray("items")?:d.optJSONArray("list")?:d.optJSONArray("records")?:d.optJSONArray("data")?:JSONArray();else->JSONArray()};val out=mutableListOf<PgSku>()
-        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val id=o.optString("skuId").ifBlank{o.optString("id")};if(id.isBlank())continue;out.add(PgSku(id,o.optString("name"),o.optString("categoryName"),o.optString("price"),o.optString("originPrice"),o.optString("unit"),o.optString("description"),if(o.has("canUse"))o.optBoolean("canUse",true) else true))}
+        for(i in 0 until arr.length()){val o=arr.optJSONObject(i)?:continue;val id=str(o,"skuId").ifBlank{str(o,"id")};if(id.isBlank())continue;out.add(PgSku(id,str(o,"name").ifBlank{str(o,"skuName")},str(o,"categoryName"),str(o,"price").ifBlank{str(o,"salePrice")},str(o,"originPrice"),str(o,"unit"),str(o,"description"),if(o.has("canUse"))o.optBoolean("canUse",true) else true,durationMinutes(o)))}
         return out
+    }
+    private fun itemsJson(goodsId:String,skuId:String):String{
+        val o=JSONObject().put("goodsId",goodsId).put("skuId",skuId).put("soldType",1).put("amount",1).put("num",1)
+        return JSONArray().put(o).toString()
+    }
+    private fun num(v:Any?):Double=when(v){is Number->v.toDouble();is String->v.trim().toDoubleOrNull()?:Double.NaN;else->Double.NaN}
+    fun preview(goodsId:String,skuId:String,token:String,context:android.content.Context):Double{
+        val d=call("/trade/preview/v2",listOf("items" to itemsJson(goodsId,skuId),"promotions" to "","isAutoSelectPromotion" to "0"),token,context) as? JSONObject ?: throw PgException("结算信息为空")
+        val amount=num(d.opt("realPrice"))
+        if(amount.isNaN()||amount<0)throw PgException("后台未返回有效结算金额")
+        return amount
+    }
+    fun createOrder(goodsId:String,skuId:String,token:String,context:android.content.Context):PgOrder{
+        val d=call("/trade/create",listOf("items" to itemsJson(goodsId,skuId),"promotions" to ""),token,context) as? JSONObject ?: throw PgException("下单响应为空")
+        val orderNo=str(d,"tradeNo").ifBlank{str(d,"orderNo")}.ifBlank{str(d,"orderId")}
+        if(orderNo.isBlank())throw PgException("后台未返回订单号，请先刷新订单确认，勿重复下单")
+        return PgOrder(orderNo,str(d,"orderId"),0,Double.NaN,goodsId,skuId,"","")
+    }
+    fun orderDetail(orderNo:String,orderId:String,token:String,context:android.content.Context):PgOrder{
+        val fields=mutableListOf("orderNo" to orderNo);if(orderId.isNotBlank())fields.add("orderId" to orderId)
+        val d=call("/order/detail",fields,token,context) as? JSONObject ?: throw PgException("订单详情为空")
+        return PgOrder(str(d,"orderNo").ifBlank{orderNo},str(d,"orderId").ifBlank{orderId},d.optInt("orderStatus",-1),num(d.opt("realPrice")),str(d,"goodsId"),str(d,"skuId"),str(d,"goodsName"),str(d,"skuName"))
+    }
+    fun payStatus(orderNo:String,payType:Int,token:String,context:android.content.Context):Boolean{
+        val v=request("/order/pay_status",listOf("orderNo" to orderNo,"payType" to payType.toString()),token,context)
+        return when(v){is Boolean->v;is String->v.equals("true",true)||v=="1";is JSONObject->v.optBoolean("paid",v.optBoolean("success",false));else->false}
+    }
+    fun prePay(orderNo:String,payType:Int,token:String,context:android.content.Context):String{
+        val v=call("/pay/unify/prePay",listOf("orderNo" to orderNo,"payType" to payType.toString(),"againFlag" to "1"),token,context)
+        var text=when(v){is String->v;is JSONObject->str(v,"prepayParam").ifBlank{str(v,"orderStr")};else->""}
+        if(text.trim().startsWith("{")){
+            val j=runCatching{JSONObject(text)}.getOrNull()
+            text=j?.let{str(it,"orderStr").ifBlank{str(it,"tradeNO")}.ifBlank{str(it,"tradeNo")}.ifBlank{str(it,"prepayParam")}}.orEmpty()
+        }
+        return text
+    }
+    fun payZero(orderNo:String,token:String,context:android.content.Context){
+        call("/pay/unify/prePay",listOf("orderNo" to orderNo,"payType" to "2","againFlag" to "1"),token,context)
+        call("/pay/unify/pay",listOf("orderNo" to orderNo,"payType" to "2"),token,context)
+    }
+    fun machineSync(msgId:String,token:String,context:android.content.Context):Boolean{
+        val v=request("/machine/sync",listOf("msgId" to msgId),token,context)
+        return when(v){is Boolean->v;is String->v.equals("true",true)||v=="1";is JSONObject->v.optBoolean("success",true);else->false}
     }
     fun queryDevice(key:String,value:String,token:String,context:android.content.Context,machineUrl:String?,params:Map<String,String>):PgBundle{
         val scan=if(key=="goodsId")PgScan(value,"","","","",false) else scan(key,value,token,context)

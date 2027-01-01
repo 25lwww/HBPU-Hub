@@ -12,8 +12,8 @@ android {
         applicationId = "edu.hbpu.hub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 126
-        versionName = "1.1.8"
+        versionCode = 127
+        versionName = "1.1.9"
         ndk { abiFilters += listOf("arm64-v8a","armeabi-v7a") }
     }
     signingConfigs {
@@ -45,6 +45,7 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.5.4")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.alipay.sdk:alipaysdk-android:15.8.42")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")

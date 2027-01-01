@@ -5,10 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import com.alipay.sdk.app.PayTask
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,6 +61,11 @@ PangguaiScreen(onBack={finish()})
     var currentKey by remember{mutableStateOf("NQT")}
     var currentValue by remember{mutableStateOf("")}
     var currentMachineUrl by remember{mutableStateOf<String?>(null)}
+    var selectedSku by remember{mutableStateOf<PgSku?>(null)}
+    var confirmSku by remember{mutableStateOf<PgSku?>(null)}
+    var confirmAmount by remember{mutableStateOf<Double?>(null)}
+    var currentWash by remember{mutableStateOf(PangguaiWashStore.load(context,session?.phone))}
+    var nowTick by remember{mutableLongStateOf(System.currentTimeMillis())}
 
     fun handleError(t:Throwable,prefix:String){
         if(t is PgException&&t.code==2){PangguaiStore.clearSession(context);session=null;bundle=null;favorites=emptyList();status="登录已失效，请重新登录"}
@@ -103,7 +113,7 @@ PangguaiScreen(onBack={finish()})
             try{
                 val (s,forced)=withContext(Dispatchers.IO){PangguaiApi.login(p,c,context)}
                 if(!PangguaiStore.saveSession(context,s)){status="登录成功但保存会话失败";busy=false;return@launch}
-                session=s;phone=s.phone;smsCode="";bundle=null;loadFavorites(s);countdown=0
+                session=s;phone=s.phone;smsCode="";bundle=null;loadFavorites(s);countdown=0;currentWash=PangguaiWashStore.load(context,s.phone)
                 status=if(forced)"登录成功；该账号需在官方客户端完成手机号绑定" else ""
                 busy=false
             }catch(t:Throwable){busy=false;handleError(t,"登录失败")}
@@ -116,7 +126,7 @@ PangguaiScreen(onBack={finish()})
         scope.launch{
             try{
                 val b=withContext(Dispatchers.IO){PangguaiApi.queryDevice(k,v,s.token,context,machineUrl,params)}
-                bundle=b;currentKey=k;currentValue=v;currentMachineUrl=machineUrl;status=""
+                bundle=b;currentKey=k;currentValue=v;currentMachineUrl=machineUrl;selectedSku=null;status=""
             }catch(t:Throwable){handleError(t,"查询设备失败")}
             finally{busy=false}
         }
@@ -157,9 +167,94 @@ PangguaiScreen(onBack={finish()})
         if(text.isBlank()){status="剪贴板为空"}else{input=text.trim();status="已粘贴"}
     }
     fun logout(){
-        PangguaiStore.clearSession(context);session=null;bundle=null;favorites=emptyList();smsCode="";countdown=0;status="已退出登录"
+        PangguaiStore.clearSession(context);session=null;bundle=null;favorites=emptyList();smsCode="";countdown=0;currentWash=null;status="已退出登录"
     }
 
+    fun remainingText(w:PgWashState):String{
+        if(!w.paid)return if(w.expectedEnd>0) "等待支付确认" else "已创建订单，等待支付"
+        val ms=(w.expectedEnd-nowTick).coerceAtLeast(0L)
+        val sec=(ms/1000L).toInt();return "${sec/60} 分 ${sec%60} 秒"
+    }
+    fun clearWash(message:String){
+        PangguaiWashStore.clear(context);currentWash=null;bundle=null;selectedSku=null;confirmSku=null;confirmAmount=null;status=message
+    }
+    fun markPaid(w:PgWashState){
+        val now=System.currentTimeMillis();val minutes=w.durationMinutes.coerceAtLeast(1)
+        val next=w.copy(paid=true,startAt=now,expectedEnd=now+minutes*60_000L)
+        currentWash=next;PangguaiWashStore.save(context,next)
+        if(next.reminder)PangguaiWashStore.scheduleReminder(context,next.expectedEnd)
+    }
+    fun refreshWash(){
+        val s=session?:return;val w=currentWash?:return
+        scope.launch{
+            try{
+                val d=withContext(Dispatchers.IO){PangguaiApi.orderDetail(w.orderNo,w.orderId,s.token,context)}
+                if(currentWash?.orderNo!=w.orderNo)return@launch
+                val paid=d.orderStatus==2||d.orderStatus==3||withContext(Dispatchers.IO){runCatching{PangguaiApi.payStatus(w.orderNo,13,s.token,context)}.getOrDefault(false)}
+                if(!w.paid&&paid)markPaid(w)
+                if(d.orderStatus==3){clearWash("洗衣已完成，本次设备状态已清除");return@launch}
+                if(d.orderStatus==1||d.orderStatus==4||d.orderStatus==5){clearWash("订单已结束或失效，本次设备状态已清除");return@launch}
+                if(d.orderStatus==2&&currentWash?.paid==false&&!paid)status="订单状态：使用中"
+            }catch(t:Throwable){if(t is PgException&&t.code==2)handleError(t,"刷新洗衣状态")}
+        }
+    }
+    fun payOrder(w:PgWashState){
+        val s=session?:return
+        if(w.amount<=0.0){
+            busy=true;status="正在确认零元订单…"
+            scope.launch{try{withContext(Dispatchers.IO){PangguaiApi.payZero(w.orderNo,s.token,context)};markPaid(w);status="零元订单已确认"}catch(t:Throwable){handleError(t,"确认零元订单")}finally{busy=false}}
+            return
+        }
+        busy=true;status="正在获取支付宝支付参数…"
+        scope.launch{
+            try{
+                val orderStr=withContext(Dispatchers.IO){PangguaiApi.prePay(w.orderNo,13,s.token,context)}
+                if(orderStr.isBlank()||!orderStr.contains("alipay.trade.app.pay"))throw PgException("支付宝支付参数不可用，请先刷新订单或稍后重试")
+                busy=false;status="正在打开支付宝…"
+                Thread{
+                    val result=runCatching{PayTask(context as android.app.Activity).payV2(orderStr,true)}.getOrElse{mapOf("resultStatus" to "SDK_ERROR")}
+                    val code=result["resultStatus"]?:""
+                    Handler(Looper.getMainLooper()).post{
+                        status=if(code=="9000")"支付宝付款完成，正在确认设备状态…" else "支付未完成（$code），可继续支付或刷新订单"
+                        refreshWash()
+                    }
+                }.start()
+            }catch(t:Throwable){handleError(t,"获取支付参数失败");busy=false}
+        }
+    }
+    fun createOrderAndPay(sku:PgSku,amount:Double){
+        val s=session?:return;val b=bundle?:return
+        if(currentWash!=null){status="已有进行中的洗衣，请先完成或等待本次结束";return}
+        busy=true;status="正在核对设备与订单…"
+        scope.launch{
+            try{
+                val h=withContext(Dispatchers.IO){PangguaiApi.health(b.goods.goodsId,s.token,context)}
+                if(h!=null&&!h.healthy)throw PgException(h.faultDesc.ifBlank{"设备自检异常，暂不可下单"})
+                if(h?.msgId?.isNotBlank()==true){repeat(5){val ok=withContext(Dispatchers.IO){runCatching{PangguaiApi.machineSync(h.msgId,s.token,context)}.getOrDefault(false)};if(ok)return@repeat;delay(800)}}
+                val o=withContext(Dispatchers.IO){PangguaiApi.createOrder(b.goods.goodsId,sku.skuId,s.token,context)}
+                val w=PgWashState(s.phone,o.orderNo,o.orderId,b.goods.goodsId,b.goods.name,sku.name,amount,sku.durationMinutes.takeIf{it>0}?:30,0,0,false,false)
+                currentWash=w;PangguaiWashStore.save(context,w);busy=false;status="订单已创建，准备付款"
+                payOrder(w)
+            }catch(t:Throwable){handleError(t,"创建订单失败");busy=false}
+        }
+    }
+    fun chooseSku(sku:PgSku){
+        val s=session?:return;val b=bundle?:return
+        if(busy)return
+        selectedSku=sku;busy=true;status="正在核对所选模式与金额…"
+        scope.launch{try{val a=withContext(Dispatchers.IO){PangguaiApi.preview(b.goods.goodsId,sku.skuId,s.token,context)};confirmSku=sku;confirmAmount=a;status=""}catch(t:Throwable){handleError(t,"核对金额失败")}finally{busy=false}}
+    }
+    fun toggleReminder(){
+        val w=currentWash?:return;val next=w.copy(reminder=!w.reminder);currentWash=next;PangguaiWashStore.save(context,next)
+        if(next.reminder&&next.expectedEnd>0)PangguaiWashStore.scheduleReminder(context,next.expectedEnd) else PangguaiWashStore.cancelReminder(context)
+        status=if(next.reminder)"已开启洗好提醒" else "已关闭洗好提醒"
+    }
+    LaunchedEffect(currentWash?.orderNo,session?.token){
+        while(true){delay(10000);if(currentWash!=null)refreshWash()}
+    }
+    LaunchedEffect(currentWash?.orderNo){
+        while(currentWash!=null){nowTick=System.currentTimeMillis();delay(1000)}
+    }
     LaunchedEffect(countdown){if(countdown>0){delay(1000);countdown-=1}}
     LaunchedEffect(session?.phone){loadFavorites(session)}
     val qrLauncher=rememberQrScanLauncher{text->input=text.trim();resolveAndQuery()}
@@ -199,6 +294,24 @@ PangguaiScreen(onBack={finish()})
                     }
                     Text("支持 h5.qiekj.com / h5user.qiekj.com 设备二维码；手动输入时以上方字段类型为准。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                currentWash?.let{w->
+                    PgSection("当前洗衣"){
+                        Text(w.name,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                        Text("${w.mode} · ¥${String.format(Locale.US,"%.2f",w.amount)}",fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if(w.paid)"设备状态：正在运行中" else "设备状态：等待支付确认",fontSize=14.sp,fontWeight=FontWeight.Medium,color=if(w.paid)Color(0xFF15803D) else Color(0xFFB45309))
+                        if(w.paid){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                                Text("${w.name} 预计剩余 ${remainingText(w)} 完成",Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary)
+                                OutlinedButton(onClick={toggleReminder()},enabled=!busy){Text(if(w.reminder)"洗好提醒：已开" else "洗好提醒")}
+                            }
+                            Text("到点会发通知；洗衣完成并核对后，本页会自动清除本次设备状态。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            OutlinedButton(onClick={refreshWash()},enabled=!busy,modifier=Modifier.weight(1f)){Text("刷新订单/设备状态")}
+                            if(!w.paid)Button(onClick={payOrder(w)},enabled=!busy,modifier=Modifier.weight(1f)){Text("继续支付")}
+                        }
+                    }
+                }
                 val b=bundle
                 if(b!=null){
                     PgSection("当前设备"){
@@ -214,10 +327,20 @@ PangguaiScreen(onBack={finish()})
                             Button(onClick={openOfficial()},enabled=!busy,modifier=Modifier.weight(1f)){Text("支付宝打开")}
                             OutlinedButton(onClick={favoriteCurrent()},enabled=!busy,modifier=Modifier.weight(1f)){Text("收藏")}
                         }
-                        Text("设备状态仅供查询；预约、下单和支付请在官方支付宝小程序内完成。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("可直接选择模式并调起支付宝付款；设备状态和订单状态会持续查询。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if(b.skus.isNotEmpty())PgSection("可选服务"){
-                        b.skus.forEach{s->Row(Modifier.fillMaxWidth().padding(vertical=2.dp)){Text(s.name,Modifier.weight(1f),fontSize=13.sp);Text(if(s.price.isBlank())"" else "¥${s.price}",fontSize=12.sp,color=MaterialTheme.colorScheme.primary)}}
+                    if(b.skus.isNotEmpty())PgSection("选择洗衣模式"){
+                        val usable=pgStatus(b).startsWith("设备空闲")&&currentWash==null
+                        b.skus.forEach{s->
+                            val selected=selectedSku?.skuId==s.skuId
+                            Row(Modifier.fillMaxWidth().padding(vertical=2.dp).clickable(enabled=!busy&&usable){selectedSku=s},verticalAlignment=Alignment.CenterVertically){
+                                RadioButton(selected=selected,onClick={selectedSku=s},enabled=!busy&&usable)
+                                Column(Modifier.weight(1f)){Text(s.name,fontSize=13.sp,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal);if(s.durationMinutes>0)Text("约 ${s.durationMinutes} 分钟",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                                Text(if(s.price.isBlank())"" else "¥${s.price}",fontSize=12.sp,color=MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        if(currentWash!=null)Text("当前有进行中的洗衣，完成后才能为下一台设备下单。",fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        else if(selectedSku!=null)Button(onClick={chooseSku(selectedSku!!)},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("确认下单并支付")}
                     }
                     if(b.attachments.isNotEmpty())PgSection("附加项"){
                         b.attachments.forEach{a->Column(Modifier.fillMaxWidth().padding(vertical=2.dp)){Text(a.name,fontSize=13.sp);if(a.description.isNotBlank())Text(a.description,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
@@ -236,6 +359,15 @@ PangguaiScreen(onBack={finish()})
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+    val cs=confirmSku;val ca=confirmAmount
+    if(cs!=null&&ca!=null){
+        AlertDialog(onDismissRequest={if(!busy){confirmSku=null;confirmAmount=null}},title={Text("确认本次洗衣")},text={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Text("设备：${bundle?.goods?.name.orEmpty()}")
+            Text("模式：${cs.name}")
+            Text("本次应付：¥${String.format(Locale.US,"%.2f",ca)}",fontWeight=FontWeight.Bold)
+            Text("确认后将创建订单并直接打开支付宝付款。",fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }},confirmButton={TextButton(enabled=!busy,onClick={val sku=cs;val amount=ca;confirmSku=null;confirmAmount=null;createOrderAndPay(sku,amount)}){Text("确认下单并支付")}},dismissButton={TextButton(enabled=!busy,onClick={confirmSku=null;confirmAmount=null}){Text("取消")}})
     }
     if(showCaptcha){
         PangguaiCaptchaDialog(onDismiss={showCaptcha=false;if(busy){busy=false;status="已取消安全验证"}},onVerify={p->verifyCaptcha(p)})
