@@ -27,7 +27,7 @@ object QizhiClient {
 
     data class Session(
         val telephone:String,val loginCode:String,val userId:String,val accountId:String,
-        val projectId:String,val userName:String=""
+        val projectId:String,val userName:String="",val altLoginCode:String=""
     )
     data class Device(val name:String,val mac:String,val snCode:String,val id:String="",val online:Boolean=true)
     data class FullDevice(
@@ -53,11 +53,11 @@ object QizhiClient {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,parts,0,12))
         val j=JSONObject(String(cipher.doFinal(parts.copyOfRange(12,parts.size)),Charsets.UTF_8))
-        Session(j.getString("telephone"),j.getString("loginCode"),j.getString("userId"),j.getString("accountId"),j.getString("projectId"),j.optString("userName"))
+        Session(j.getString("telephone"),j.getString("loginCode"),j.getString("userId"),j.getString("accountId"),j.getString("projectId"),j.optString("userName"),j.optString("altLoginCode"))
     }.getOrNull()
 
     fun save(context:Context,s:Session):Boolean=runCatching{
-        val j=JSONObject().put("telephone",s.telephone).put("loginCode",s.loginCode).put("userId",s.userId).put("accountId",s.accountId).put("projectId",s.projectId).put("userName",s.userName)
+        val j=JSONObject().put("telephone",s.telephone).put("loginCode",s.loginCode).put("userId",s.userId).put("accountId",s.accountId).put("projectId",s.projectId).put("userName",s.userName).put("altLoginCode",s.altLoginCode)
         // AndroidKeyStore GCM keys require randomized encryption; let the keystore create the IV.
         val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key())
         val iv=cipher.iv
@@ -93,9 +93,9 @@ object QizhiClient {
     }
 
     private const val BASE_WFW="https://wfwapi.china-qzxy.cn"
-    private fun request(path:String,method:String,fields:Map<String,String>,base:String=BASE):JSONObject{
+    private fun request(path:String,method:String,fields:Map<String,String>,base:String=BASE,projectHeader:Boolean=true):JSONObject{
         val query=if(method=="GET"&&fields.isNotEmpty())fields.entries.joinToString("&"){enc(it.key)+"="+enc(it.value)} else ""
-        val conn=(URL(base+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","JiangxiaHub/0.2 Android");fields["projectId"]?.takeIf{it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
+        val conn=(URL(base+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","JiangxiaHub/0.2 Android");fields["projectId"]?.takeIf{projectHeader&&it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
         try{
             if(method=="POST"){
                 conn.doOutput=true;conn.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")
@@ -115,13 +115,20 @@ object QizhiClient {
         require(phone.matches(Regex("1[3-9]\\d{9}"))) { "请输入有效的手机号" }
         return result(request("/user/verification/code/get","GET",mapOf("telephone" to phone,"typeId" to "3","platform" to "1","secret" to smsSecretForPhone(phone))))
     }
+    private fun cleanStr(o:JSONObject,key:String):String{
+        val v=o.opt(key);if(v==null||v==JSONObject.NULL)return ""
+        val t=v.toString().trim();return if(t.equals("null",true))"" else t
+    }
     fun loginSms(phone:String,code:String):Pair<Session?,String>{
         require(phone.matches(Regex("1[3-9]\\d{9}"))) { "请输入有效的手机号" };require(code.matches(Regex("\\d{6}"))) { "请输入6位短信验证码" }
         val j=request("/user/registerAndLogin","POST",linkedMapOf("telephone" to phone,"smsCode" to code,"type" to "5","phoneSystem" to "android","version" to VERSION))
         val data=j.optJSONObject("data")?:return null to j.optString("errorMessage","登录失败")
         val account=data.optJSONObject("userAccount")?:JSONObject()
         val rawName=account.optString("name"); val userName=if(rawName=="null") "" else rawName
-        val session=Session(phone,data.optString("loginCode"),data.optString("userId"),account.optString("accountId"),account.optString("projectId"),userName)
+        val rootLogin=cleanStr(data,"loginCode")
+        val alt=listOf(cleanStr(data,"v3LoginCode"),cleanStr(account,"loginCode"),cleanStr(account,"v3LoginCode"))
+            .firstOrNull{it.isNotBlank()&&it!=rootLogin}.orEmpty()
+        val session=Session(phone,rootLogin,data.optString("userId"),account.optString("accountId"),account.optString("projectId"),userName,alt)
         if(!j.optBoolean("success")||session.loginCode.isBlank()||session.userId.isBlank()||session.accountId.isBlank()||session.projectId.isBlank())return null to j.optString("errorMessage","登录响应缺少账户或项目字段，请稍后重试")
         return session to "登录成功"
     }
@@ -160,25 +167,40 @@ object QizhiClient {
     }
     /** 官方扫码新接口：可查询尚未绑定到当前项目的设备，返回设备所属 prjID。 */
     fun newDeviceByMac(s:Session,mac:String):Pair<ApiResult,FullDevice?>{
-        val j=request("/device/mac/list/new","GET",auth(s)+mapOf("projectId" to s.projectId,"isHaier" to "0","isNew" to "1","macList" to mac),BASE_WFW)
-        val api=result(j)
-        val raw=j.opt("data")
-        val d=when(raw){is JSONObject->raw;is JSONArray->raw.optJSONObject(0);else->null}
-        return api to d?.let{parseFullDevice(it,mac,s.projectId)}
+        var last=ApiResult(false,"未请求",null,0)
+        val tokens=listOf(s.loginCode,s.altLoginCode).filter{it.isNotBlank()}.distinct()
+        for(code in tokens){
+            val ss=s.copy(loginCode=code)
+            val j=request("/device/mac/list/new","GET",auth(ss)+mapOf("projectId" to ss.projectId,"isHaier" to "0","isNew" to "1","macList" to mac),BASE_WFW)
+            val api=result(j);val raw=j.opt("data")
+            val d=when(raw){is JSONObject->raw;is JSONArray->raw.optJSONObject(0);else->null}
+            val full=d?.let{parseFullDevice(it,mac,ss.projectId)}
+            if(api.ok&&full!=null)return api to full
+            last=api
+        }
+        return last to null
     }
-    /** 把当前账号绑定到设备所属项目，官方扫码页在 prjID 与当前项目不同时调用。 */
-    fun bindProject(s:Session,projectId:String):Session?{
-        if(projectId.isBlank())return null
-        val fields=linkedMapOf(
-            "projectId" to projectId,"loginCode" to s.loginCode,"phoneSystem" to "android","version" to VERSION,
-            "userId" to s.userId,"accountId" to s.accountId,"telephone" to s.telephone,"telPhone" to s.telephone
-        )
-        val j=request("/user/project/bind","POST",fields,BASE_WFW)
-        if(j.optInt("errorCode",0)!=0||!j.optBoolean("success",true))return null
-        val d=j.optJSONObject("data")
-        val aid=d?.optString("accountId").orEmpty().ifBlank{d?.optString("userAccount").orEmpty()}.ifBlank{s.accountId}
-        return s.copy(projectId=projectId,accountId=aid)
+    /** 把当前账号绑定到设备所属项目，返回成功会话或失败原因。 */
+    fun bindProjectResult(s:Session,projectId:String):Pair<Session?,String>{
+        if(projectId.isBlank())return null to "项目编号为空"
+        var last="未请求"
+        val tokens=listOf(s.loginCode,s.altLoginCode).filter{it.isNotBlank()}.distinct()
+        for(code in tokens){
+            val fields=linkedMapOf(
+                "projectId" to projectId,"loginCode" to code,"phoneSystem" to "android","version" to VERSION,
+                "userId" to s.userId,"accountId" to s.accountId,"telephone" to s.telephone,"telPhone" to s.telephone
+            )
+            val j=request("/user/project/bind","POST",fields,BASE_WFW,projectHeader=false)
+            val err=j.optInt("errorCode",0);val msg=j.optString("errorMessage",j.optString("message","")).ifBlank{"绑定失败"}
+            if(err!=0||!j.optBoolean("success",true)){last="$msg(errorCode=$err)";continue}
+            val d=j.optJSONObject("data");val nested=d?.optJSONObject("userAccount")
+            val aid=d?.optString("accountId").orEmpty().ifBlank{nested?.optString("accountId").orEmpty()}.ifBlank{s.accountId}
+            val session=s.copy(projectId=projectId,accountId=aid)
+            return session to "项目绑定成功(accountId=$aid)"
+        }
+        return null to "项目绑定失败：$last"
     }
+    fun bindProject(s:Session,projectId:String):Session?=bindProjectResult(s,projectId).first
     fun currentOrder(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/query/rateOrder/using","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
     fun start(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/downRate/rateOrder","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
     fun startResult(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/query/downRateResult","POST",auth(s)+mapOf("snCode" to sn)))

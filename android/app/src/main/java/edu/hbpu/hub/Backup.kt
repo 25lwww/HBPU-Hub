@@ -92,7 +92,7 @@ private fun restoreWebCookies(c: Context, arr: JSONArray) {
 private fun restoreCredentials(c: Context, payload: JSONObject) {
     payload.optJSONObject("qizhiSession")?.let { o ->
         val s = QizhiClient.Session(o.optString("telephone"), o.optString("loginCode"), o.optString("userId"),
-            o.optString("accountId"), o.optString("projectId"), o.optString("userName"))
+            o.optString("accountId"), o.optString("projectId"), o.optString("userName"), o.optString("altLoginCode"))
         if (s.loginCode.isNotBlank() && s.userId.isNotBlank() && s.accountId.isNotBlank()) {
             runCatching { QizhiClient.save(c, s) }
         }
@@ -372,7 +372,7 @@ private fun buildPayload(c: Context, p: Plan, parts: Set<String>): JSONObject {
             payload.put("qizhiSession", JSONObject()
                 .put("telephone", s.telephone).put("loginCode", s.loginCode)
                 .put("userId", s.userId).put("accountId", s.accountId)
-                .put("projectId", s.projectId).put("userName", s.userName))
+                .put("projectId", s.projectId).put("userName", s.userName).put("altLoginCode", s.altLoginCode))
         }
         payload.put("webCookies", collectWebCookies(c))
         payload.put("pickupAccounts", PickupSync.exportAccounts(c))

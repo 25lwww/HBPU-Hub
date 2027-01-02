@@ -72,6 +72,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
     var countdownChoice by remember{mutableIntStateOf(if(COUNTDOWN_CHOICES.any{it.first==savedCountdown})savedCountdown else 5)}
     var projectAccounts by remember{mutableStateOf(mapOf<String,String>())}
     var projectAccountGroups by remember{mutableStateOf(mapOf<String,List<String>>())}
+    var scanDiag by remember{mutableStateOf("")}
     val shower=remember{QizhiSectionState(QizhiSection.SHOWER)}
     val drinking=remember{QizhiSectionState(QizhiSection.DRINKING)}
     val sections=listOf(shower,drinking)
@@ -135,6 +136,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         upsertDevice(device.copy(favourite=favourite))
     }
     suspend fun hydrateDevice(d:WaterDevice,base:QizhiClient.Session,lenient:Boolean=false):WaterDevice?{
+        scanDiag="MAC=${d.mac}"
         if(projectAccounts.isEmpty()||projectAccountGroups.isEmpty()){
             val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(mapOf(base.projectId to listOf(base.accountId)))}
             if(groups.isNotEmpty()){
@@ -151,36 +153,41 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val candidates=(MacFormat.lookupVariants(d.mac)+listOf(d.mac.lowercase(),d.mac.uppercase().chunked(2).joinToString(":"))).distinct()
         if(base.projectId.isNotBlank()){
             val discovered=candidates.firstNotNullOfOrNull{runCatching{withContext(Dispatchers.IO){QizhiClient.discoverProject(it)}}.getOrNull()}
-            if(discovered!=null&&discovered.prjID.isNotBlank()&&discovered.prjID!=base.projectId){
-                val bound=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProject(base,discovered.prjID)}.getOrNull()}
-                if(bound!=null){
+            if(discovered!=null){
+                scanDiag+="；项目=${discovered.name.ifBlank{"未命名"}}(PrjID=${discovered.prjID})"
+                if(discovered.prjID.isNotBlank()&&discovered.prjID!=base.projectId){
+                    val bind=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProjectResult(base,discovered.prjID)}.getOrDefault(null to "绑定请求异常")}
+                    scanDiag+="；${bind.second}"
                     val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(projectAccountGroups)}
                     projectAccountGroups=projectAccountGroups+groups
                     projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
-                    val target=projectAccountGroups[discovered.prjID]?.firstOrNull()?:bound.accountId
-                    val ts=base.copy(projectId=discovered.prjID,accountId=target)
-                    sessions["${ts.projectId}:${ts.accountId}"]=ts
-                    matchedSession=ts
+                    val target=bind.first?.accountId?.takeIf{it.isNotBlank()}?:projectAccountGroups[discovered.prjID]?.firstOrNull()
+                    if(target!=null){
+                        val ts=base.copy(projectId=discovered.prjID,accountId=target)
+                        sessions["${ts.projectId}:${ts.accountId}"]=ts
+                        matchedSession=ts
+                        scanDiag+="；使用账户=${target}"
+                    }else scanDiag+="；无可用项目账户"
                 }
-            }
+            }else scanDiag+="；新接口未返回项目"
         }
         outer@ for(s in sessions.values) for(candidate in candidates){
             val fresh=withContext(Dispatchers.IO){runCatching{QizhiClient.newDeviceByMac(s,candidate)}}.getOrNull()
+            if(fresh!=null&&!fresh.first.ok&&fresh.first.message.isNotBlank())scanDiag+="；新接口=${fresh.first.message}"
+            if(fresh!=null&&fresh.first.ok&&fresh.second==null)scanDiag+="；新接口仅返回项目信息"
             if(fresh!=null&&fresh.first.ok&&fresh.second!=null){
                 val d=fresh.second!!
                 if(d.projectId.isNotBlank()&&d.projectId!=s.projectId){
-                    val bound=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProject(s,d.projectId)}.getOrNull()}
-                    if(bound!=null){
-                        val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(projectAccountGroups)}
-                        projectAccountGroups=projectAccountGroups+groups
-                        projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
-                        matchedSession=base.copy(projectId=d.projectId,accountId=bound.accountId)
-                    }
+                    val br=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProjectResult(s,d.projectId)}.getOrDefault(null to "绑定请求异常")}
+                    scanDiag+="；${br.second}"
+                    val bs=br.first
+                    if(bs!=null)matchedSession=base.copy(projectId=d.projectId,accountId=bs.accountId)
                 }
                 info=d;ledger=candidate;if(matchedSession==null)matchedSession=s;break@outer
             }
             val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(s,candidate)}}.getOrNull()?:continue
             if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
+            if(!pair.first.ok&&pair.first.message.isNotBlank())scanDiag+="；查询=${pair.first.message}"
         }
         if(info==null){
             val globals=listOf(base.copy(projectId="",accountId=""),base.copy(projectId="0",accountId="0"))
@@ -189,7 +196,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
                 if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
             }
         }
-        val resolved=info?:return null
+        val resolved=info?:run{scanDiag+="；完整设备查询失败";return null}
         if(resolved.projectId.isNotBlank()&&resolved.projectId!=base.projectId&&projectAccounts[resolved.projectId]==null){
             val map=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountMap(base)}.getOrDefault(emptyMap())}
             if(map.isNotEmpty())projectAccounts=projectAccounts+map
@@ -247,7 +254,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
             st.busy=true;st.status="正在识别二维码设备…"
             val hydrated=hydrateDevice(WaterDevice("热水器",sn,"","","",0,0,null),base,true)
             st.busy=false
-            if(hydrated==null){st.status="二维码设备查询失败，请确认已登录并属于当前项目";return@launch}
+            if(hydrated==null){st.status="二维码设备查询失败："+scanDiag.take(500);return@launch}
             val favs=QizhiStore.favorites(context,base)
             val favourite=favs.any{it.optString("snCode")==hydrated.sn&&it.optString("projectId")==hydrated.projectId}
             upsertDevice(hydrated.copy(favourite=favourite))
