@@ -136,7 +136,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         upsertDevice(device.copy(favourite=favourite))
     }
     suspend fun hydrateDevice(d:WaterDevice,base:QizhiClient.Session,lenient:Boolean=false):WaterDevice?{
-        scanDiag="MAC=${d.mac}"
+        scanDiag="MAC=${d.mac}；备用码=${if(base.altLoginCode.isNotBlank())"有" else "无"}"
         if(projectAccounts.isEmpty()||projectAccountGroups.isEmpty()){
             val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(mapOf(base.projectId to listOf(base.accountId)))}
             if(groups.isNotEmpty()){
@@ -158,6 +158,7 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
                 if(discovered.prjID.isNotBlank()&&discovered.prjID!=base.projectId){
                     val bind=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProjectResult(base,discovered.prjID)}.getOrDefault(null to "绑定请求异常")}
                     scanDiag+="；${bind.second}"
+                    if(bind.first==null&&base.altLoginCode.isBlank())scanDiag+="；备用登录码为空，请退出趣智后重新登录一次"
                     val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(projectAccountGroups)}
                     projectAccountGroups=projectAccountGroups+groups
                     projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
@@ -246,11 +247,17 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
             owner=order.orderNo.isNotBlank()&&order.isOwner||keepOrder.isNotBlank())
     }
     fun bindQr(raw:String){
-        val base=session?:run{stateOf(selected).status="请先登录趣智校园";return}
+        var base=session?:run{stateOf(selected).status="请先登录趣智校园";return}
         val sn=parseQizhiQrSn(raw)
         if(sn==null){stateOf(selected).status="未识别到趣智设备二维码";return}
         val st=stateOf(selected)
         scope.launch{
+            if(base.altLoginCode.isBlank()){
+                val refreshed=withContext(Dispatchers.IO){runCatching{QizhiClient.refreshAltLoginCode(base)}.getOrNull()}
+                if(refreshed!=null&&refreshed.altLoginCode.isNotBlank()){
+                    QizhiClient.save(context,refreshed);session=refreshed;base=refreshed
+                }
+            }
             st.busy=true;st.status="正在识别二维码设备…"
             val hydrated=hydrateDevice(WaterDevice("热水器",sn,"","","",0,0,null),base,true)
             st.busy=false
@@ -584,6 +591,12 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         val base=session
         if(base!=null){
             phone=base.telephone
+            if(base.altLoginCode.isBlank()){
+                val refreshed=withContext(Dispatchers.IO){runCatching{QizhiClient.refreshAltLoginCode(base)}.getOrNull()}
+                if(refreshed!=null&&refreshed.altLoginCode.isNotBlank()){
+                    QizhiClient.save(context,refreshed);session=refreshed
+                }
+            }
             val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(mapOf(base.projectId to listOf(base.accountId)))}
             projectAccountGroups=groups
             projectAccounts=groups.mapNotNull{(p,ids)->ids.singleOrNull()?.let{p to it}}.toMap()+(base.projectId to base.accountId)

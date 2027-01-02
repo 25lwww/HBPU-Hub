@@ -132,6 +132,17 @@ object QizhiClient {
         if(!j.optBoolean("success")||session.loginCode.isBlank()||session.userId.isBlank()||session.accountId.isBlank()||session.projectId.isBlank())return null to j.optString("errorMessage","登录响应缺少账户或项目字段，请稍后重试")
         return session to "登录成功"
     }
+    /** 旧会话补令牌：用当前 v3 会话读取用户信息，找出与当前令牌不同的备用登录码。 */
+    fun refreshAltLoginCode(s:Session):Session?{
+        val j=request("/user/info","GET",auth(s));val api=result(j);val d=api.data?:return null
+        val acct=d.optJSONObject("userAccount")
+        val root=cleanStr(d,"loginCode");val v3=cleanStr(d,"v3LoginCode")
+        val alt=listOf(v3,root,acct?.let{cleanStr(it,"loginCode")}.orEmpty(),acct?.let{cleanStr(it,"v3LoginCode")}.orEmpty())
+            .firstOrNull{it.isNotBlank()&&it!=s.loginCode}?:return null
+        val aid=cleanStr(d,"accountId").ifBlank{acct?.let{cleanStr(it,"accountId")}.orEmpty()}.ifBlank{s.accountId}
+        val pid=cleanStr(d,"projectId").ifBlank{acct?.let{cleanStr(it,"projectId")}.orEmpty()}.ifBlank{s.projectId}
+        return s.copy(accountId=aid,projectId=pid,altLoginCode=alt)
+    }
     fun wallet(s:Session):ApiResult=result(request("/account/wallet","GET",auth(s)))
     fun deviceByMac(s:Session,mac:String):ApiResult=result(request("/device/info/mac","GET",auth(s)+mapOf("macAddress" to mac)))
     fun fullDeviceByMac(s:Session,mac:String):Pair<ApiResult,FullDevice?>{
