@@ -149,7 +149,36 @@ private fun sectionAccent(section:QizhiSection):Color = if(section==QizhiSection
         var ledger=d.ledgerMac.takeIf{it.isNotBlank()}?:d.mac
         var matchedSession:QizhiClient.Session?=null
         val candidates=(MacFormat.lookupVariants(d.mac)+listOf(d.mac.lowercase(),d.mac.uppercase().chunked(2).joinToString(":"))).distinct()
+        if(base.projectId.isNotBlank()){
+            val discovered=candidates.firstNotNullOfOrNull{runCatching{withContext(Dispatchers.IO){QizhiClient.discoverProject(it)}}.getOrNull()}
+            if(discovered!=null&&discovered.prjID.isNotBlank()&&discovered.prjID!=base.projectId){
+                val bound=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProject(base,discovered.prjID)}.getOrNull()}
+                if(bound!=null){
+                    val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(projectAccountGroups)}
+                    projectAccountGroups=projectAccountGroups+groups
+                    projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
+                    val target=projectAccountGroups[discovered.prjID]?.firstOrNull()?:bound.accountId
+                    val ts=base.copy(projectId=discovered.prjID,accountId=target)
+                    sessions["${ts.projectId}:${ts.accountId}"]=ts
+                    matchedSession=ts
+                }
+            }
+        }
         outer@ for(s in sessions.values) for(candidate in candidates){
+            val fresh=withContext(Dispatchers.IO){runCatching{QizhiClient.newDeviceByMac(s,candidate)}}.getOrNull()
+            if(fresh!=null&&fresh.first.ok&&fresh.second!=null){
+                val d=fresh.second!!
+                if(d.projectId.isNotBlank()&&d.projectId!=s.projectId){
+                    val bound=withContext(Dispatchers.IO){runCatching{QizhiClient.bindProject(s,d.projectId)}.getOrNull()}
+                    if(bound!=null){
+                        val groups=withContext(Dispatchers.IO){runCatching{QizhiClient.projectAccountGroups(base)}.getOrDefault(projectAccountGroups)}
+                        projectAccountGroups=projectAccountGroups+groups
+                        projectAccounts=projectAccountGroups.mapNotNull{(pid,ids)->ids.singleOrNull()?.let{pid to it}}.toMap()+(base.projectId to base.accountId)
+                        matchedSession=base.copy(projectId=d.projectId,accountId=bound.accountId)
+                    }
+                }
+                info=d;ledger=candidate;if(matchedSession==null)matchedSession=s;break@outer
+            }
             val pair=withContext(Dispatchers.IO){runCatching{QizhiClient.fullDeviceByMac(s,candidate)}}.getOrNull()?:continue
             if(pair.first.ok&&pair.second!=null){info=pair.second;ledger=candidate;matchedSession=s;break@outer}
         }

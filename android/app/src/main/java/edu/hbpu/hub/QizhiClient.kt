@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.net.URL
@@ -36,6 +37,7 @@ object QizhiClient {
     )
     data class Order(val orderNo:String,val isOwner:Boolean,val state:Int,val snCode:String="")
     data class ApiResult(val ok:Boolean,val message:String,val data:JSONObject?=null,val code:Int=0)
+    data class ProjectDevice(val prjID:String,val name:String,val snCode:String,val mac:String)
     data class Bill(
         val orderId:String,val date:String,val money:String,val description:String,
         val orderNo:String="",val deviceTypeName:String="",val deviceDescription:String=""
@@ -90,9 +92,10 @@ object QizhiClient {
         return m
     }
 
-    private fun request(path:String,method:String,fields:Map<String,String>):JSONObject{
+    private const val BASE_WFW="https://wfwapi.china-qzxy.cn"
+    private fun request(path:String,method:String,fields:Map<String,String>,base:String=BASE):JSONObject{
         val query=if(method=="GET"&&fields.isNotEmpty())fields.entries.joinToString("&"){enc(it.key)+"="+enc(it.value)} else ""
-        val conn=(URL(BASE+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","JiangxiaHub/0.2 Android");fields["projectId"]?.takeIf{it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
+        val conn=(URL(base+path+(if(query.isNotEmpty())"?$query" else "")).openConnection() as HttpURLConnection).apply{requestMethod=method;connectTimeout=12000;readTimeout=15000;setRequestProperty("Accept","application/json");setRequestProperty("User-Agent","JiangxiaHub/0.2 Android");fields["projectId"]?.takeIf{it!="0"}?.let{setRequestProperty("Config-Project",it);setRequestProperty("Config-Keys","module_list,advertise_type,question_list,service_phone_list,banner_list_app,activity_list_app,aliCard_popup_config")}}
         try{
             if(method=="POST"){
                 conn.doOutput=true;conn.setRequestProperty("Content-Type","application/x-www-form-urlencoded; charset=UTF-8")
@@ -134,6 +137,47 @@ object QizhiClient {
             d.optInt("bigTypeId"),d.optInt("smallTypeId"),d.optString("projectId",s.projectId),bleFlag,
             d.optString("bigTypeName"),d.optString("smallTypeName"),d.optString("realMac")
         )
+    }
+    private fun parseFullDevice(d:JSONObject,fallbackMac:String,fallbackProject:String):FullDevice?{
+        if(d.optString("deviceId").isBlank())return null
+        val prj=d.optString("prjID").ifBlank{d.optString("projectId")}.ifBlank{fallbackProject}
+        val bleRaw=d.opt("isBle")
+        val bleFlag=when(bleRaw){is Boolean->bleRaw;is Number->bleRaw.toInt()!=0;is String->bleRaw=="1"||bleRaw.equals("true",true);else->null}
+        return FullDevice(d.optString("deviceId"),d.optString("deviceName","热水设备"),d.optString("snCode"),
+            d.optString("macAddress",fallbackMac),d.optString("withholdMoney"),d.optInt("onlineStatusId"),
+            d.optInt("bigTypeId"),d.optInt("smallTypeId"),prj,bleFlag,d.optString("bigTypeName"),d.optString("smallTypeName"),d.optString("realMac"))
+    }
+    /** 扫码新接口的跨项目发现：不带 projectId 时返回设备所属项目，不依赖当前账号项目。 */
+    fun discoverProject(mac:String):ProjectDevice?{
+        val j=request("/device/mac/list/new","GET",mapOf("macList" to mac,"isNew" to "1","isHaier" to "0"),BASE_WFW)
+        val arr=j.optJSONArray("data")?:return null
+        for(i in 0 until arr.length()){
+            val o=arr.optJSONObject(i)?:continue
+            val prj=o.optString("PrjID").ifBlank{o.optString("prjID")}
+            if(prj.isNotBlank())return ProjectDevice(prj,o.optString("DevName").ifBlank{o.optString("devName")},o.optString("snCode"),o.optString("devMac").ifBlank{mac})
+        }
+        return null
+    }
+    /** 官方扫码新接口：可查询尚未绑定到当前项目的设备，返回设备所属 prjID。 */
+    fun newDeviceByMac(s:Session,mac:String):Pair<ApiResult,FullDevice?>{
+        val j=request("/device/mac/list/new","GET",auth(s)+mapOf("projectId" to s.projectId,"isHaier" to "0","isNew" to "1","macList" to mac),BASE_WFW)
+        val api=result(j)
+        val raw=j.opt("data")
+        val d=when(raw){is JSONObject->raw;is JSONArray->raw.optJSONObject(0);else->null}
+        return api to d?.let{parseFullDevice(it,mac,s.projectId)}
+    }
+    /** 把当前账号绑定到设备所属项目，官方扫码页在 prjID 与当前项目不同时调用。 */
+    fun bindProject(s:Session,projectId:String):Session?{
+        if(projectId.isBlank())return null
+        val fields=linkedMapOf(
+            "projectId" to projectId,"loginCode" to s.loginCode,"phoneSystem" to "android","version" to VERSION,
+            "userId" to s.userId,"accountId" to s.accountId,"telephone" to s.telephone,"telPhone" to s.telephone
+        )
+        val j=request("/user/project/bind","POST",fields,BASE_WFW)
+        if(j.optInt("errorCode",0)!=0||!j.optBoolean("success",true))return null
+        val d=j.optJSONObject("data")
+        val aid=d?.optString("accountId").orEmpty().ifBlank{d?.optString("userAccount").orEmpty()}.ifBlank{s.accountId}
+        return s.copy(projectId=projectId,accountId=aid)
     }
     fun currentOrder(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/query/rateOrder/using","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
     fun start(s:Session,sn:String):ApiResult=result(request("/order/tcpDevice/downRate/rateOrder","POST",auth(s)+mapOf("xfModel" to "0","snCode" to sn)))
